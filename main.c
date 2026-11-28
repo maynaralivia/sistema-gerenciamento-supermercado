@@ -96,6 +96,12 @@ int lerInteiro(const char *mensagem, int minimo, int maximo) {//recebe a mensage
     do {
         printf("%s", mensagem); //exibe a mensagem para o usuário
         leu = scanf("%d", &valor); //devolve quantos valores foram lidos com sucesso    
+
+        if (leu == EOF) { // a entrada de dados foi encerrada (Ctrl+Z no Windows, Ctrl+D no Linux)
+            printf("\nEntrada de dados encerrada. Encerrando o sistema...\n");
+            exit(0); // os dados ja foram salvos a cada operacao
+        }
+
         limparBuffer(); //descarta o que sobrou no buffer de entrada
 
         if (leu != 1) { // Se não leu um inteiro, exibe mensagem de erro
@@ -116,6 +122,12 @@ double lerDecimal(const char *mensagem, double minimo, double maximo) {
     do {
         printf("%s", mensagem);
         leu = scanf("%lf", &valor);
+
+        if (leu == EOF) { // a entrada de dados foi encerrada
+            printf("\nEntrada de dados encerrada. Encerrando o sistema...\n");
+            exit(0); // os dados ja foram salvos a cada operacao
+        }
+
         limparBuffer();
 
         if (leu != 1) {
