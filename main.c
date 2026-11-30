@@ -50,6 +50,7 @@ typedef struct venda{
     double troco; //diferenca devolvida ao cliente
 }venda;  
 
+//funcoes compartilhadas entre as  partes 
 //função que formata a data para o formato DD/MM/AAAA
 void formatarData(time_t t, char destino[]) {
     struct tm *info = localtime(&t);/*converte o time_t (segundos contados desde 1970) em uma struct tm(dia, mes, ano separados) usando localtime*/
@@ -142,16 +143,16 @@ double lerDecimal(const char *mensagem, double minimo, double maximo){ //recebe 
 
 // Lê um texto (com espaços) de até tamanho-1 caracteres, repetindo até ser válido.
 // Devolve 1 se leu, 0 se a entrada acabou (fim do arquivo).
-int lerTexto(const char *mensagem, char destino[], int tamanho) { 
-    int valido;
+int lerTexto(const char *mensagem, char destino[], int tamanho) {//recebe a mensagem, o vetor onde o texto sera salvo (destino) e a capacidade total desse vetor 
+    int valido;//flag que indica se o texto digitado passou por todas as validacoes
 
     do {
         valido = 1; //a funcao assume inicialmente que a entrada eh valida e muda para 0  caso alguma regra falhe
         printf("%s", mensagem);
 
         //le no maximo tamanho-1 caracteres do teclado e adiciona \0 no final
-        if (fgets(destino, tamanho, stdin) == NULL) {
-            destino[0] = '\0';
+        if (fgets(destino, tamanho, stdin) == NULL) {//le  no maximo tamanho-1 caracteres do teclado(stdin) e adiciona o \0 ao final,
+            destino[0] = '\0';//se fgets retornar NULL, garante uma string vazia e retorna 0
             return 0;
         }
         //  para remover o enter 
@@ -185,7 +186,6 @@ int lerTexto(const char *mensagem, char destino[], int tamanho) {
     return 1;
 }
 
-// FUNCOES COMPARTILHADAS ENTRE AS PARTES
 // Funcao que troca o arquivo definitivo pelo temporario ja completo.
 // No Windows o rename nao sobrescreve, entao remove o antigo e tenta de novo.
 int substituirArquivo(const char *temporario, const char *definitivo) {
