@@ -1534,27 +1534,27 @@ void desenhaLinhaRelatorio(FILE *saida, int largura) {
 
 // Escreve o cabecalho padrao: borda, titulo e data de geracao
 void cabecalhoRelatorio(FILE *saida, const char *titulo) {
-    char data[TAM_DATA];
+    char data[TAM_DATA]; // texto da data ("DD/MM/AAAA")
     formatarData(time(NULL), data); // time(NULL) = data/hora de agora
-    desenhaLinhaRelatorio(saida, 27);
-    fprintf(saida, "  %s\n", titulo);
-    fprintf(saida, "  Gerado em: %s\n", data);
-    desenhaLinhaRelatorio(saida, 27);
+    desenhaLinhaRelatorio(saida, 27); // linha de "=" (tela ou arquivo)
+    fprintf(saida, "  %s\n", titulo); // titulo do relatorio
+    fprintf(saida, "  Gerado em: %s\n", data); // data de hoje
+    desenhaLinhaRelatorio(saida, 27); // linha de "=" (tela ou arquivo)
 }
 
 // Abre o arquivo do relatorio para escrita; mostra erro e devolve NULL se falhar
 FILE *abrirArquivoRelatorio(const char *nome_arquivo) {
     FILE *arq = fopen(nome_arquivo, "w"); // "w" = texto, apaga o conteudo anterior
-    if (arq == NULL) {
+    if (arq == NULL) { // nao conseguiu criar o arquivo?
         printf("\nErro: nao foi possivel criar o arquivo \"%s\".\n", nome_arquivo);
     }
-    return arq;
+    return arq; // devolve o arquivo aberto (ou NULL)
 }
 
 // Fecha o arquivo do relatorio e informa se foi salvo corretamente
 void finalizarRelatorio(FILE *arq, const char *nome_arquivo) {
     int erro = ferror(arq); // houve erro em alguma escrita?
-    if (fclose(arq) != 0 || erro) {
+    if (fclose(arq) != 0 || erro) { // fechou com problema ou houve erro de escrita?
         printf("\nErro: falha ao gravar o arquivo \"%s\".\n", nome_arquivo);
     } else {
         printf("\nRelatorio salvo no arquivo: %s\n", nome_arquivo);
@@ -1563,9 +1563,9 @@ void finalizarRelatorio(FILE *arq, const char *nome_arquivo) {
 
 // Quantos itens de uma venda sao validos (protege contra contador fora do limite)
 int contarItensValidos(venda v) {
-    if (v.contador_itens < 0) return 0;
-    if (v.contador_itens > MAX_ITENS) return MAX_ITENS;
-    return v.contador_itens;
+    if (v.contador_itens < 0) return 0; // contador negativo: trata como 0
+    if (v.contador_itens > MAX_ITENS) return MAX_ITENS; // passou do limite: usa o limite
+    return v.contador_itens; // contador normal
 }
 
 // Converte uma data "DD/MM/AAAA" (ja validada pela lerData) em time_t.
@@ -1577,23 +1577,23 @@ int dataParaTimeT(const char *data, int fim_do_dia, time_t *destino) {
         return 0;
     }
 
-    struct tm info;
+    struct tm info; // struct do C que guarda dia, mes, ano, hora...
     memset(&info, 0, sizeof(info)); // zera todos os campos da struct
     info.tm_mday = dia;
     info.tm_mon = mes - 1;     // tm_mon vai de 0 a 11
     info.tm_year = ano - 1900; // tm_year conta a partir de 1900
-    info.tm_hour = fim_do_dia ? 23 : 0;
-    info.tm_min = fim_do_dia ? 59 : 0;
-    info.tm_sec = fim_do_dia ? 59 : 0;
+    info.tm_hour = fim_do_dia ? 23 : 0; // hora: 23 (fim do dia) ou 0 (inicio)
+    info.tm_min = fim_do_dia ? 59 : 0; // minuto: 59 ou 0
+    info.tm_sec = fim_do_dia ? 59 : 0; // segundo: 59 ou 0
     info.tm_isdst = -1;        // deixa o sistema decidir sobre horario de verao
 
     time_t t = mktime(&info);  // converte struct tm em time_t
-    if (t == (time_t)-1) {
-        printf("Erro: data fora do intervalo suportado pelo sistema.\n");
+    if (t == (time_t)-1) { // mktime falhou: data fora do intervalo
+        printf("Erro: data fora do intervalo suportado pelo sistema.\n"); // avisa o usuario
         return 0;
     }
 
-    *destino = t;
+    *destino = t; // entrega o resultado ao chamador
     return 1;
 }
 
@@ -1610,18 +1610,18 @@ void escreverRelatorioEstoque(FILE *saida, produto *produtos, int total_produtos
         if (produtos[i].qtd_estoque > 0) { // so conta produtos disponiveis
             com_estoque++;
             total_unidades += produtos[i].qtd_estoque;
-            valor_custo += produtos[i].qtd_estoque * produtos[i].preco_custo;
-            valor_venda += produtos[i].qtd_estoque * produtos[i].preco_venda;
+            valor_custo += produtos[i].qtd_estoque * produtos[i].preco_custo; // valor a preco de custo (qtd x custo)
+            valor_venda += produtos[i].qtd_estoque * produtos[i].preco_venda; // valor a preco de venda (qtd x venda)
         }
     }
 
-    cabecalhoRelatorio(saida, "RELATORIO DE ESTOQUE");
-    fprintf(saida, "Produtos cadastrados:             %d\n", total_produtos);
-    fprintf(saida, "Produtos disponiveis em estoque:  %d\n", com_estoque);
-    fprintf(saida, "Total de unidades em estoque:     %lld\n", total_unidades);
-    fprintf(saida, "Valor do estoque (preco custo):   R$ %.2f\n", valor_custo);
-    fprintf(saida, "Valor do estoque (preco venda):   R$ %.2f\n", valor_venda);
-    desenhaLinhaRelatorio(saida, 27);
+    cabecalhoRelatorio(saida, "RELATORIO DE ESTOQUE"); // titulo + data
+    fprintf(saida, "Produtos cadastrados:             %d\n", total_produtos); // quantidade de produtos cadastrados
+    fprintf(saida, "Produtos disponiveis em estoque:  %d\n", com_estoque); // quantos tem ao menos 1 unidade
+    fprintf(saida, "Total de unidades em estoque:     %lld\n", total_unidades); // soma de todas as unidades
+    fprintf(saida, "Valor do estoque (preco custo):   R$ %.2f\n", valor_custo); // valor total a custo (%.2f = 2 casas)
+    fprintf(saida, "Valor do estoque (preco venda):   R$ %.2f\n", valor_venda); // valor total a preco de venda
+    desenhaLinhaRelatorio(saida, 27); // linha de "=" (tela ou arquivo)
 }
 
 void relatorioEstoque(produto *produtos, int total_produtos) {
