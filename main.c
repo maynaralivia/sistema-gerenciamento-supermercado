@@ -156,12 +156,12 @@ int lerTexto(const char *mensagem, char destino[], int tamanho) {//recebe a mens
             return 0;
         }
         //  para remover o enter 
-        size_t pos = strcspn(destino, "\n");
-        if (destino[pos] == '\n') {
-            destino[pos] = '\0';             // tirou o Enter que o fgets guardou
+        size_t pos = strcspn(destino, "\n");//calcula o indice (pos) onde aparece a primeira \n dentro de destino
+        if (destino[pos] == '\n') { //se o usuario apertou enter dentro do limite de caracteres,
+            destino[pos] = '\0';//substitui o \n capturado pelo fgets pelo \0, limpando a string
         } else {
-            int c = getchar();               // não veio Enter: olha o próximo caractere
-            if (c != '\n' && c != EOF) {     // sobrou texto, então foi digitado demais
+            int c = getchar();//n veio enter, olha para o proximo caractere
+            if (c != '\n' && c != EOF) {//se o prox caractere n for o proprio enter, chama a funcao para descartar o excesso da linha 
                 limparBuffer(); //para destacar orestante da linha
                 printf("Erro: texto muito longo (maximo %d caracteres).\n", tamanho - 1);
                 valido = 0;
@@ -169,52 +169,51 @@ int lerTexto(const char *mensagem, char destino[], int tamanho) {//recebe a mens
         }
 
         if (valido) { //so exetuca a checagem se o texto não tiver estourado o limite de caracteres
-            int temConteudo = 0;
-            for (int i = 0; destino[i] != '\0'; i++) {
-                if (!isspace((unsigned char)destino[i])) { //verifica se cada caractere eh "' '", '\t', '\n'
-                    temConteudo = 1; //se encontrar, marca 1 e interrompe 
+            int temConteudo = 0;//flag para verificar se existe ao menos um caractere visivel 
+            for (int i = 0; destino[i] != '\0'; i++) {// percorre cada caractere da string
+                if (!isspace((unsigned char)destino[i])) {//a funcao isspace identifica "  ", "\t","\n" o unsigned char evita comportamento indefinido com caracteres acentuados 
+                    temConteudo = 1; //se encontrar qualquer casractere diferente de espaco, marca 1 e interrompe 
                     break;
                 }
             }
-            if (!temConteudo) {
+            if (!temConteudo) {//se o usuario apenas apertou enter ou digitou varios espacos em branco, avisa o erro a invalida a leitura 
                 printf("Erro: o texto nao pode ser vazio.\n");
                 valido = 0;
             }
         }
-    } while (!valido);
+    } while (!valido);//repete o processo se valido for 0
 
-    return 1;
+    return 1;//retorna 1 indicando leitura bem-sucedida e encerra 
 }
 
-// Funcao que troca o arquivo definitivo pelo temporario ja completo.
-// No Windows o rename nao sobrescreve, entao remove o antigo e tenta de novo.
-int substituirArquivo(const char *temporario, const char *definitivo) {
-    if (rename(temporario, definitivo) == 0) {
-        return 1;
+//funcao que realiza a susbtituicao segura do arquivo com dados antigos pelo arquivo temporario já gravado
+int substituirArquivo(const char *temporario, const char *definitivo) {//recebe o nome do arquivo temporario e o nome do arquivo final 
+    if (rename(temporario, definitivo) == 0) { //tenta renomear diretamente o arquivo temp para o nome defnitivo, essa operação sobrescreve automaticamente o arquivo antigo, exceto em windows 
+        return 1;//retorna 1 
     }
-    remove(definitivo);
-    if (rename(temporario, definitivo) == 0) {
-        return 1;
+    remove(definitivo); //se a primeira tentativa falhou, esta linha apaga o arquivo antigo 
+    if (rename(temporario, definitivo) == 0) {//tenta renomear o temporario novamente, agora que o antigo foi removido 
+        return 1;//retorna 1
     }
-    return 0;
+    return 0;//se mesmo apos apagar o antigo n for possivel renomear, retorna 0 sinalizando falha 
 }
 
 // Le uma linha do arquivo e tira o \n (e \r) do final. Devolve 0 se acabou o arquivo.
-int lerLinhaArquivo(FILE *f, char *destino, int tamanho) {
-    if (fgets(destino, tamanho, f) == NULL) {
-        return 0;
+int lerLinhaArquivo(FILE *f, char *destino, int tamanho){//declara a funcao que recebe o ponteiro do arquivo aberto, o vetor de caracteres onde o texto lido sera armazenado e o limite maximo de bytes
+    if (fgets(destino, tamanho, f) == NULL) {//tenta ler ate tamanho-1 caracteres da proxima linha do arquivo f, se ja tiver chegado ao fim ou ocorrer erro,retorna NULL
+        return 0;//sinaliza que não ha mais linhas para ler 
     }
-    destino[strcspn(destino, "\r\n")] = '\0';
-    return 1;
+    destino[strcspn(destino, "\r\n")] = '\0';//a funcao strcspn encontra a primeira ocorrencia de \r ou \n dentro da string destino e substitui esse caractere pelo \0, entregando uma string limpa sem quebras de linha no final 
+    return 1;//indica que a linha foi lida e limpa com sucesso
 }
-// Retorna o indice do produto no vetor ou -1 se nao encontrar
-int buscarIndiceProdutoPorCodigo(produto *produtos, int total_produtos, int codigo) {
-    for (int i = 0; i < total_produtos; i++) {
-        if (produtos[i].codigo == codigo) {
-            return i;
+// realiza uma busca linear no vetor dinamico para localizar a posicao de um produto pelo seu codigo numerico 
+int buscarIndiceProdutoPorCodigo(produto *produtos, int total_produtos, int codigo) {//recebe o ponteiro para o vetor de struct, a qtd atual de produtos cadastrados e o codigo procurado
+    for (int i = 0; i < total_produtos; i++) {//inicia um laco q percorre todas as posicoes validas do vetor
+        if (produtos[i].codigo == codigo) {//compara o campo codigo do produto na posicao i com o codigo buscado 
+            return i;//caso encontre, interrompe a funcao e devolve o indice i onde o produto esta armazenado 
         }
     }
-    return -1;
+    return -1;//se n encontrar, retorna -1 (um indice invalido em c, usado para indicar n encontrado) e encerra a funcao 
 }
 //funcoes auxiliares da parte 1 
 // Exibe os dados completos de um unico produto
