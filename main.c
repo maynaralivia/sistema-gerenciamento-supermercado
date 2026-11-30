@@ -1493,8 +1493,7 @@ void menuVendas(venda **vendas, int *total_vendas, int *capacidade_vendas,
 
 
 // ============================================================================
-// >>> INICIO PARTE 3 (B) - RELATORIOS <<<
-// Fica DEPOIS de lerData()/diasNoMes() e ANTES do menuRelatorios().
+// --- INICIO PARTE 3 (B) - RELATORIOS ---
 // ============================================================================
 
 // Nomes dos arquivos de relatorio (sobrescritos a cada geracao)
@@ -1521,8 +1520,8 @@ typedef struct linha_categoria{
 
 // ============================================================================
 // FUNCOES AUXILIARES DOS RELATORIOS
-// Cada relatorio e escrito por uma funcao que recebe um FILE *saida.
-// Chamando-a com stdout ele aparece na tela; chamando-a com um arquivo ele e salvo.
+// Cada relatorio é escrito por uma função que recebe um FILE *saida.
+// Chamando-a com stdout ele aparece na tela; chamando-a com um arquivo ele é salvo.
 // ============================================================================
 
 // Desenha uma linha de '=' (na tela ou no arquivo) com a largura informada
