@@ -346,11 +346,11 @@ int validarProdutosCarregados(produto *produtos, int total_produtos) {
 int validarVendasCarregadas(venda *vendas, int total_vendas) {
     for (int i = 0; i < total_vendas; i++) {
         for (int j = 0; j < vendas[i].contador_itens && j < MAX_ITENS; j++) {
-            garantirFimDeString(vendas[i].itens[j].nome, TAM_NOME);
+            garantirFimDeString(vendas[i].itens[j].nome, TAM_NOME); // Protege strings dos itens
             garantirFimDeString(vendas[i].itens[j].categoria, TAM_CATEGORIA);
         }
-        if (!vendaValida(&vendas[i])) return 0;
-        for (int j = 0; j < i; j++) {
+        if (!vendaValida(&vendas[i])) return 0; // Valida valores e itens da venda
+        for (int j = 0; j < i; j++) {  // Barra códigos de venda repetidos
             if (vendas[j].codigo == vendas[i].codigo) return 0;
         }
     }
