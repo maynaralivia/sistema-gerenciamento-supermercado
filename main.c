@@ -7,47 +7,47 @@
 #include<time.h>//captura e formatacao de datas
 #include<float.h>//constantes
 #include<limits.h>//constantes
-#define TAM_NOME 50
-#define TAM_CATEGORIA 50
-#define CAPACIDADE_INICIAL 100
-#define MAX_ITENS 100
-#define VENDA_CONCLUIDA 1
-#define VENDA_CANCELADA 0
-#define TAM_DATA 11   // "DD/MM/AAAA" = 10 caracteres + '\0'
-#define LIMITE_VALOR_PAGO 1000000000.0
-#define ARQ_PRODUTOS "produtos.txt"
-#define ARQ_VENDAS "vendas.txt"
-#define ARQ_TEMP "temp_dados.tmp" 
+#define TAM_NOME 50 //define o tamanho max para strings que armazenam nomes de produtos
+#define TAM_CATEGORIA 50 //define o tamanho max para strings que armazenam nomes de categorias
+#define CAPACIDADE_INICIAL 100 //def a qtd inicial de espacos alocados dinamicamente para os vetores de produtos e vendas
+#define MAX_ITENS 100 //define o limite maximo de itens diferentes que podem ser inseridos em uma unica venda
+#define VENDA_CONCLUIDA 1 //constante semantica que representa o status de uma venda finalizada com sucesso
+#define VENDA_CANCELADA 0 //costante semantica que representa o status de uma venda que foi estornada/cancelada
+#define TAM_DATA 11   // "DD/MM/AAAA" = 10 caracteres + '\0' define o tamanho exato para armazenar datas formatadas
+#define LIMITE_VALOR_PAGO 1000000000.0 //estabelece um teto maximo para o valor pago pelo cliente durante o registro de uma venda
+#define ARQ_PRODUTOS "produtos.txt" //define o nome padrao do arq onde o cadastro de produtos é salvo e carregado
+#define ARQ_VENDAS "vendas.txt" //define o nome padrao do arq onde o historico de vendas é persistido 
+#define ARQ_TEMP "temp_dados.tmp" //define o nome do arquivo temporadio utilizado para gravação segura 
 
 typedef struct produto{ 
-    int codigo;
-    char nome[TAM_NOME];
-    char categoria[TAM_CATEGORIA];
-    double preco_custo;
-    double preco_venda;
-    int qtd_estoque;
-    int estoque_minimo;
+    int codigo; //identificador numerico unico do produto
+    char nome[TAM_NOME]; //string que guarda o nome do produto
+    char categoria[TAM_CATEGORIA]; //string que armazena a categoria
+    double preco_custo;//guarda o quanto o supermercado pagou pelo produto
+    double preco_venda;//guarda o valor cobrado do cliente
+    int qtd_estoque; //qtd atual de unidades disponiveis no estoque
+    int estoque_minimo; //limite minimo 
 }produto;  
 
-typedef struct item_venda{
-    int codigo_produto;
-    char nome[TAM_NOME];
-    char categoria[TAM_CATEGORIA];
-    int quantidade;
-    double preco_unitario;
-    double preco_custo;
+typedef struct item_venda{ //armazena as informações no momento da venda
+    int codigo_produto; //guarda o codigo do produto vendido 
+    char nome[TAM_NOME]; //guarda uma copia do nome no momento da venda 
+    char categoria[TAM_CATEGORIA]; //guarda uma copia da categoria no momento da venda    '
+    int quantidade; //quantidade de unidades desse produto compradas nessa venda especifica 
+    double preco_unitario; //guarda uma copia do preco unitario
+    double preco_custo; //guarda uma copia do preco de custo
 }item_venda; 
 
 typedef struct venda{
-    int codigo;
-    time_t data;
+    int codigo; //numero da venda gerado automaticamente por proximoCodigoVenda
+    time_t data; //armazena o tempo em segundos em que a venda foi concluida 
     item_venda itens[MAX_ITENS];//vetor de itens usando a constante MAX_ITENS
-    int contador_itens;
-    double desconto;//percentual(0 a 100)
-    double valor_total;
+    int contador_itens; //controla quantas posicoes do vetor itens estao efetivamente  preenchidas naquela venda 
+    double desconto;//percentual de desconto aplicado sobre o subtotal da venda
+    double valor_total; //valor final a ser pago pelo cliente apos a aplicacao do desconto e arredondamento
     int status; // 0 - cancelada, 1 - concluída
-    double valor_pago;
-    double troco;
+    double valor_pago;//quantia entregue pelo cliente
+    double troco; //diferenca devolvida ao cliente
 }venda;  
 
 //função que formata a data para o formato DD/MM/AAAA
