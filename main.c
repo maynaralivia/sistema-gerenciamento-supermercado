@@ -56,7 +56,7 @@ void formatarData(time_t t, char destino[]) {
     strftime(destino, TAM_DATA, "%d/%m/%Y", info);//converte em uma string formatafa
 }
 //função que retorna o dia da semana (0 = domingo, 1 = segunda-feira, ..., 6 = sábado)
-int diaDaSemana(time_t t) {
+int diaDaSemana(time_t t) {//recebe um time_t e retorna um  inteiro 
     struct tm *info = localtime(&t); //obtem o endereco de memoria onde a variavel t está guardada na biblioteca time.h
     return info->tm_wday;//ponteiro para uma estrutura que usa o operador para acessar o dia da semana
 }
@@ -68,17 +68,17 @@ void desenhaBorda() {
 
 // Limpa o terminal (Windows usa "cls", Linux e Mac usam "clear")
 void limpaTela() {
-#ifdef _WIN32
-    system("cls");
+#ifdef _WIN32 //verifica se o codigo esta sendo compilado para windows
+    system("cls"); //se sim, envia cls
 #else
-    system("clear");
-#endif
+    system("clear");//se não, envia clear
+#endif//fecha o bloco condicional do pre-processador 
 }
 
 // Descarta tudo o que sobrou digitado até o Enter
 void limparBuffer() {
-    int c;
-    while ((c = getchar()) != '\n' && c != EOF);
+    int c;//declara uma variavel inteira c para conseguir representar corretamenteo valor negativo de EOF 
+    while ((c = getchar()) != '\n' && c != EOF); //le cada caractere do teclado e os descarta ate encotrar uma \n ou EOF 
 }
 
 // Para o programa até o usuário apertar Enter
@@ -115,29 +115,29 @@ int lerInteiro(const char *mensagem, int minimo, int maximo) {//recebe a mensage
 }
 
 // Lê um decimal entre minimo e maximo, repetindo até o usuário digitar um valor válido
-double lerDecimal(const char *mensagem, double minimo, double maximo) {
+double lerDecimal(const char *mensagem, double minimo, double maximo){ //recebe o texto da pergunta marcado como const para n ser alterado, o menor  e o maior valor aceito
     double valor; //variavel para guardar o valor digitado pelo usuario
-    int leu; //varavel para guardar o valor digitado pelo usuario
+    int leu; //declara a variavel inteira que guardara o codigo de retorno da funcao scanf (indicando se a leitura teve suceso ou falhou)
 
     do {
-        printf("%s", mensagem);
-        leu = scanf("%lf", &valor);
+        printf("%s", mensagem); //exibe o texto instrucional passado no parametro mensagem
+        leu = scanf("%lf", &valor);//tenta ler um numero e guarda-lo no endereço de valor
 
-        if (leu == EOF) { // a entrada de dados foi encerrada
+        if (leu == EOF) { //verifica se o fluxo de entrada padrao foi fechado 
             printf("\nEntrada de dados encerrada. Encerrando o sistema...\n");
-            exit(0); // os dados ja foram salvos a cada operacao
+            exit(0); //encerra imediatamente o programa inteiro 
         }
 
         limparBuffer();
 
-        if (leu != 1) {
+        if (leu != 1) { //verifica se o scanf falhou na converssao numerica (usuaario n digitou um numero)
             printf("Erro: digite apenas numeros.\n");
-        } else if (valor < minimo || valor > maximo) {
+        } else if (valor < minimo || valor > maximo) { //verifica se ele esta fora da faixa permitida 
             printf("Erro: digite um valor entre %.2f e %.2f.\n", minimo, maximo);
         }
-    } while (leu != 1 || valor < minimo || valor > maximo);
+    } while (leu != 1 || valor < minimo || valor > maximo);//repete todo o bloco se a leitura n foi um numero ou se ficou abaixo do minimo ou acima do maximo 
 
-    return valor;
+    return valor;//quando o laco termina, significa que o numero é valido e esta dentro do intervalo, devolve valor para quem chamou a funcao 
 }
 
 // Lê um texto (com espaços) de até tamanho-1 caracteres, repetindo até ser válido.
