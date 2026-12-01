@@ -215,80 +215,83 @@ int buscarIndiceProdutoPorCodigo(produto *produtos, int total_produtos, int codi
     }
     return -1;//se n encontrar, retorna -1 (um indice invalido em c, usado para indicar n encontrado) e encerra a funcao 
 }
-//funcoes auxiliares da parte 1 
-// Exibe os dados completos de um unico produto
-void exibirDetalhesProduto(produto p) {
-    desenhaBorda();
-    printf("Codigo:         %d\n", p.codigo);
-    printf("Nome:           %s\n", p.nome);
-    printf("Categoria:      %s\n", p.categoria);
-    printf("Preco de custo: R$ %.2f\n", p.preco_custo);
-    printf("Preco de venda: R$ %.2f\n", p.preco_venda);
-    printf("Estoque atual:  %d unidades\n", p.qtd_estoque);
-    printf("Estoque minimo: %d unidades\n", p.estoque_minimo);
-    desenhaBorda();
-}
 // Verifica se 'busca' aparece dentro de 'texto' ignorando maiusculas/minusculas
-int contemTextoSemCase(const char *texto, const char *busca) {
-    for (int i = 0; texto[i] != '\0'; i++) {
-        int j = 0;
-        while (busca[j] != '\0' && texto[i + j] != '\0' &&
-               tolower((unsigned char)texto[i + j]) == tolower((unsigned char)busca[j])) {
-            j++;
+int contemTextoSemCase(const char *texto, const char *busca){//recebe duas strings costantes
+    for (int i = 0; texto[i] != '\0'; i++){//laco externo que avanca caractere por caractere i ao longo de texto, testando cada posicao como um possivel ponto de correspondencia 
+        int j = 0;//inicializa o indice que percorrera os caracteres de busca a partir da posicao i de texto 
+        while (busca[j] != '\0' && texto[i + j] != '\0' && //laço interno que compara os caracteres lado a lado enquanto busca e texto nao tiver terminado 
+               tolower((unsigned char)texto[i + j]) == tolower((unsigned char)busca[j])){ //tolower converte para minusculo
+            j++;//enquanto coincidirem, incrementa j
         }
-        if (busca[j] == '\0') {
+        if (busca[j] == '\0') {//se o laco interno avancou ate o \0 significa que todos os caracteres foram encontrado em sequencia 
             return 1; // Encontrou a substring completa
         }
     }
-    return 0;
+    return 0;//se todas as posicoes de texo foram testadas sem encontrar busca, retorna 0
 }
-//funcoes auxiliares de ordenacao 
 // Compara duas strings ignorando maiusculas/minusculas (funciona como strcmp)
 // Retorna < 0 se s1 < s2, 0 se forem iguais, > 0 se s1 > s2
-int compararStringsSemCase(const char *s1, const char *s2) {
+int compararStringsSemCase(const char *s1, const char *s2) {//recebe dois ponteiros para strings constantes para garantir que a funcao apenas as leia, sem modificar
     int i = 0;
-    while (s1[i] != '\0' && s2[i] != '\0') {
-        char c1 = (char)tolower((unsigned char)s1[i]);
-        char c2 = (char)tolower((unsigned char)s2[i]);
-        if (c1 != c2) {
-            return c1 - c2;
+    while (s1[i] != '\0' && s2[i] != '\0') {//inicia um laco que continua enquanto nenhuma das duas strings tiver chegado a \0 
+        char c1 = (char)tolower((unsigned char)s1[i]);//pega o caractere atual de s1 converte para unsigned char e transforma em minusculo com tolower, guarda o resultado em c1
+        char c2 = (char)tolower((unsigned char)s2[i]);//o mesmo processo de s1
+        if (c1 != c2) {//compara os dois caracteres, assim que encontra a primeira posicao onde diferem, interormpe a funcao 
+            return c1 - c2;//retorna seus valores numericos nas tabela ascii se c1 vier antes de c2 no alfabeto, retorna um valor negativo, se vier depois, um valor positivo 
         }
-        i++;
+        i++;//se forem iguais, incrementa i para testar o proximo par
     }
-    return (unsigned char)s1[i] - (unsigned char)s2[i];
+    return (unsigned char)s1[i] - (unsigned char)s2[i];//executada quando o laco termina, pq pelo menos uma das strings atingiu o fim 
+}
+// Garante que o texto termina em '\0' dentro do vetor (evita ler fora dele)
+void garantirFimDeString(char texto[], int tamanho) {
+    texto[tamanho - 1] = '\0'; // a ultima posicao sempre vira o terminador
+}
+//funcoes auxiliares de produtos 
+// Exibe os dados completos de um unico produto
+void exibirDetalhesProduto(produto p) {//declara a funcao sem retorno recebendo uma copia da struct produto chamada p 
+    desenhaBorda();
+    printf("Codigo:         %d\n", p.codigo);//exibe o codigo inteiro do produto 
+    printf("Nome:           %s\n", p.nome);//exibe a string armazenada no campo nome 
+    printf("Categoria:      %s\n", p.categoria);//exibe a string armazenada no campo categoria
+    printf("Preco de custo: R$ %.2f\n", p.preco_custo);//exibe o preco de custo com duas casas decimais
+    printf("Preco de venda: R$ %.2f\n", p.preco_venda);//exibe o preco de venda com duas casas decimais
+    printf("Estoque atual:  %d unidades\n", p.qtd_estoque);//exibe a qtd atual em estoque
+    printf("Estoque minimo: %d unidades\n", p.estoque_minimo);//exibe o limite minimo 
+    desenhaBorda();
 }
 
 // Ordena o vetor manualmente usando Selection Sort
 // criterio: 1 = codigo, 2 = nome, 3 = preco de venda
-void ordenarProdutos(produto *produtos, int total_produtos, int criterio) {
-    for (int i = 0; i < total_produtos - 1; i++) {
-        int indice_menor = i;
+void ordenarProdutos(produto *produtos, int total_produtos, int criterio) {//funcao que modifica diretamente o veotr original produtos, percorrendo total_produtos conforme o criterio escolhido 
+    for (int i = 0; i < total_produtos - 1; i++) {//laco que vai ate produtos-1, pq qnd os n-1 primeiros elementos estao ordenados, o ultimo automaticamente esta no lugar certo 
+        int indice_menor = i;//assume inicialmente que o menor produto da parte ainda n ordenada esta em i 
 
-        for (int j = i + 1; j < total_produtos; j++) {
-            int deve_trocar = 0;
+        for (int j = i + 1; j < total_produtos; j++) {//laco que varre todos os elementos seguintes em busca de algum produto menor do que aquele apontado pelo indice_menor 
+            int deve_trocar = 0;//flag zerada a cada iteracao para indicar se o produto j deve substituir indice_menor como novo menor 
 
-            if (criterio == 1) {
+            if (criterio == 1) {//verifica se o codigo numerico do produto j eh menor que o do menor atual, se for, ativa deve_trocar=1
                 if (produtos[j].codigo < produtos[indice_menor].codigo) {
                     deve_trocar = 1;
                 }
-            } else if (criterio == 2) {
+            } else if (criterio == 2) {//chama a funcao auxiliar para comparar os nomes em ordem alfabetica ignorando maiusculas/minusculas
                 if (compararStringsSemCase(produtos[j].nome, produtos[indice_menor].nome) < 0) {
                     deve_trocar = 1;
                 }
-            } else if (criterio == 3) {
+            } else if (criterio == 3) {//verificase o preco_venda do produto j eh menor que o do menor atual; se sim, marca deve_trocar=1 
                 if (produtos[j].preco_venda < produtos[indice_menor].preco_venda) {
                     deve_trocar = 1;
                 }
             }
 
-            if (deve_trocar) {
+            if (deve_trocar) {//verifica se deve_trocar foi ativado em algum dos criterios e atualiza indice_menor para apontar a posicao j 
                 indice_menor = j;
             }
         }
 
         // Faz a troca apenas uma vez ao final da varredura
-        if (indice_menor != i) {
-            produto temp = produtos[i];
+        if (indice_menor != i) {//verifica se encontrou algum elemento menor em outra posicao, se ja estava na posicao certa, nao faz nada 
+            produto temp = produtos[i];//realiza a troca completa das duas structs na memoria utilizando uma variavel temporaria 
             produtos[i] = produtos[indice_menor];
             produtos[indice_menor] = temp;
         }
