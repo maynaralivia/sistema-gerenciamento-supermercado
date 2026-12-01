@@ -895,11 +895,13 @@ void menuEstoque(produto *produtos, int total_produtos) {//recebe apenas um pont
         }
     } while (opcao != 0);
 }
-// FUNCOES DA PARTE 2
+// FUNCOES DE VENDAS
 // ARMAZENAMENTO DE VENDAS
 // Formato de vendas.txt: 1a linha = total; depois, para cada venda:
 // "codigo data itens status" / "desconto total pago troco" /
 // e para cada item: "codigo quantidade preco_unit preco_custo" / nome / categoria
+
+
 int salvarVendas(const venda *vendas, int total_vendas) {
     FILE *f = fopen(ARQ_TEMP, "w");
     if (f == NULL) {
