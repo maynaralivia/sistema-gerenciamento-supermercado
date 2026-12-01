@@ -1812,35 +1812,35 @@ void escreverRelatorioFaturamento(FILE *saida, venda *vendas, int total_vendas,
 
         for (int i = 0; i < total_vendas; i++) {
             if (vendas[i].data >= inicio_dia && vendas[i].data < prox_dia) { // venda caiu neste dia
-                if (vendas[i].status == VENDA_CONCLUIDA) {
-                    concluidas_dia++;
-                    faturamento_dia += vendas[i].valor_total;
+                if (vendas[i].status == VENDA_CONCLUIDA) { // so vendas concluidas contam
+                    concluidas_dia++; // conta a venda
+                    faturamento_dia += vendas[i].valor_total; // soma o valor total (ja com desconto)
                 } else {
-                    total_canceladas++;
+                    total_canceladas++; // cancelada: so conta, nao soma dinheiro
                 }
             }
         }
 
         if (concluidas_dia > 0) { // so imprime dias que tiveram venda
-            formatarData(inicio_dia, data_dia);
-            fprintf(saida, "%-12s | %8d | R$ %11.2f\n", data_dia, concluidas_dia, faturamento_dia);
+            formatarData(inicio_dia, data_dia); // data do dia atual
+            fprintf(saida, "%-12s | %8d | R$ %11.2f\n", data_dia, concluidas_dia, faturamento_dia); // linha do dia
         }
-        total_concluidas += concluidas_dia;
-        faturamento_total += faturamento_dia;
+        total_concluidas += concluidas_dia; // acumula no total do periodo
+        faturamento_total += faturamento_dia; // acumula o faturamento
 
         dia_info = prox_info; // avanca para o proximo dia
-        inicio_dia = prox_dia;
+        inicio_dia = prox_dia; // passa para o proximo dia
     }
 
     fprintf(saida, "=====================================================\n");
-    if (total_concluidas == 0) {
+    if (total_concluidas == 0) { // nenhuma venda no periodo?
         fprintf(saida, "Nenhuma venda concluida no periodo.\n");
     }
-    fprintf(saida, "Vendas concluidas:  %d\n", total_concluidas);
-    fprintf(saida, "Vendas canceladas:  %d\n", total_canceladas);
-    fprintf(saida, "Faturamento total:  R$ %.2f\n", faturamento_total);
-    if (total_concluidas > 0) {
-        fprintf(saida, "Ticket medio:       R$ %.2f\n", faturamento_total / total_concluidas);
+    fprintf(saida, "Vendas concluidas:  %d\n", total_concluidas); // total de vendas realizadas
+    fprintf(saida, "Vendas canceladas:  %d\n", total_canceladas); // quantas foram canceladas
+    fprintf(saida, "Faturamento total:  R$ %.2f\n", faturamento_total);  // faturamento do periodo
+    if (total_concluidas > 0) { // evita dividir por zero
+        fprintf(saida, "Ticket medio:       R$ %.2f\n", faturamento_total / total_concluidas); // media por venda
     }
     fprintf(saida, "=====================================================\n");
 }
@@ -1853,34 +1853,34 @@ void relatorioFaturamento(venda *vendas, int total_vendas) {
     printf("Para ver um unico dia, use a mesma data nas duas perguntas.\n\n");
 
     char texto_data[TAM_DATA]; // lerData devolve a data como texto "DD/MM/AAAA"
-    time_t inicio, fim;
+    time_t inicio, fim; // inicio e fim do periodo
 
     do { // repete ate a data inicial ser convertida com sucesso
-        if (!lerData("Data inicial (DD/MM/AAAA): ", texto_data)) return;
-    } while (!dataParaTimeT(texto_data, 0, &inicio));
+        if (!lerData("Data inicial (DD/MM/AAAA): ", texto_data)) return; // le e valida a data (0 = entrada encerrada)
+    } while (!dataParaTimeT(texto_data, 0, &inicio)); // repete se nao conseguir converter
 
-    int periodo_ok;
+    int periodo_ok; // 1 quando a data final e valida
     do { // repete ate a data final ser valida e igual ou posterior a inicial
-        periodo_ok = 0;
-        if (!lerData("Data final   (DD/MM/AAAA): ", texto_data)) return;
-        if (dataParaTimeT(texto_data, 1, &fim)) {
-            if (fim < inicio) {
+        periodo_ok = 0; // ainda nao validou
+        if (!lerData("Data final   (DD/MM/AAAA): ", texto_data)) return; // le e valida a data final
+        if (dataParaTimeT(texto_data, 1, &fim)) { // converte para 23:59:59
+            if (fim < inicio) { // data final antes da inicial?
                 printf("Erro: a data final nao pode ser anterior a data inicial.\n");
             } else {
-                periodo_ok = 1;
+                periodo_ok = 1; // periodo valido
             }
         }
-    } while (!periodo_ok);
+    } while (!periodo_ok); // repete ate o periodo ser valido
 
     limpaTela();
-    escreverRelatorioFaturamento(stdout, vendas, total_vendas, inicio, fim);
+    escreverRelatorioFaturamento(stdout, vendas, total_vendas, inicio, fim); // mostra na tela
 
-    FILE *arq = abrirArquivoRelatorio(ARQ_REL_FATURAMENTO);
+    FILE *arq = abrirArquivoRelatorio(ARQ_REL_FATURAMENTO); // abre o .txt do relatorio
     if (arq != NULL) {
-        escreverRelatorioFaturamento(arq, vendas, total_vendas, inicio, fim);
-        finalizarRelatorio(arq, ARQ_REL_FATURAMENTO);
+        escreverRelatorioFaturamento(arq, vendas, total_vendas, inicio, fim); // salva no arquivo
+        finalizarRelatorio(arq, ARQ_REL_FATURAMENTO); // fecha e avisa que salvou
     }
-    pausar();
+    pausar(); // espera o usuario apertar Enter
 }
 
 // ============================================================================
@@ -1888,50 +1888,50 @@ void relatorioFaturamento(venda *vendas, int total_vendas) {
 // lucro = (soma qtd x preco de venda) - desconto% - (soma qtd x preco de custo)
 // ============================================================================
 void escreverRelatorioLucro(FILE *saida, venda *vendas, int total_vendas) {
-    cabecalhoRelatorio(saida, "LUCRO ESTIMADO DAS VENDAS");
+    cabecalhoRelatorio(saida, "LUCRO ESTIMADO DAS VENDAS"); // titulo + data
 
-    int total_concluidas = 0;
-    double soma_bruto = 0.0, soma_desconto = 0.0, soma_custo = 0.0, soma_lucro = 0.0;
-    char data[TAM_DATA];
+    int total_concluidas = 0; // quantas vendas entraram na conta
+    double soma_bruto = 0.0, soma_desconto = 0.0, soma_custo = 0.0, soma_lucro = 0.0; // totais gerais
+    char data[TAM_DATA]; // texto da data ("DD/MM/AAAA")
 
     fprintf(saida, "=================================================================\n");
-    fprintf(saida, "%-6s | %-10s | %10s | %10s | %10s | %10s\n",
+    fprintf(saida, "%-6s | %-10s | %10s | %10s | %10s | %10s\n", // cabecalho da tabela
             "VENDA", "DATA", "BRUTO", "DESCONTO", "CUSTO", "LUCRO");
     fprintf(saida, "=================================================================\n");
 
     for (int i = 0; i < total_vendas; i++) {
         if (vendas[i].status != VENDA_CONCLUIDA) continue; // cancelada nao gera lucro
 
-        double bruto = 0.0, custo = 0.0;
-        for (int j = 0; j < contarItensValidos(vendas[i]); j++) {
-            bruto += vendas[i].itens[j].quantidade * vendas[i].itens[j].preco_unitario;
-            custo += vendas[i].itens[j].quantidade * vendas[i].itens[j].preco_custo;
+        double bruto = 0.0, custo = 0.0; // totais desta venda
+        for (int j = 0; j < contarItensValidos(vendas[i]); j++) { // para cada item da venda
+            bruto += vendas[i].itens[j].quantidade * vendas[i].itens[j].preco_unitario; // receita: qtd x preco de venda
+            custo += vendas[i].itens[j].quantidade * vendas[i].itens[j].preco_custo; // custo: qtd x preco de custo
         }
         double valor_desconto = bruto * vendas[i].desconto / 100.0; // desconto e percentual
-        double lucro = bruto - valor_desconto - custo;
+        double lucro = bruto - valor_desconto - custo; // LUCRO = bruto - desconto - custo
 
-        formatarData(vendas[i].data, data);
-        fprintf(saida, "%-6d | %-10s | %10.2f | %10.2f | %10.2f | %10.2f\n",
+        formatarData(vendas[i].data, data); // data da venda em texto
+        fprintf(saida, "%-6d | %-10s | %10.2f | %10.2f | %10.2f | %10.2f\n", // linha da venda
                 vendas[i].codigo, data, bruto, valor_desconto, custo, lucro);
 
-        total_concluidas++;
-        soma_bruto += bruto;
-        soma_desconto += valor_desconto;
-        soma_custo += custo;
-        soma_lucro += lucro;
+        total_concluidas++; // conta a venda
+        soma_bruto += bruto; // acumula receita
+        soma_desconto += valor_desconto; // acumula descontos
+        soma_custo += custo; // acumula custo
+        soma_lucro += lucro; // acumula lucro
     }
 
     fprintf(saida, "=================================================================\n");
-    if (total_concluidas == 0) {
+    if (total_concluidas == 0) { // nenhuma venda no periodo?
         fprintf(saida, "Nenhuma venda concluida registrada.\n");
         return;
     }
-    fprintf(saida, "Vendas consideradas: %d\n", total_concluidas);
-    fprintf(saida, "Receita bruta:       R$ %.2f\n", soma_bruto);
-    fprintf(saida, "Descontos:           R$ %.2f\n", soma_desconto);
-    fprintf(saida, "Custo dos produtos:  R$ %.2f\n", soma_custo);
-    fprintf(saida, "Lucro estimado:      R$ %.2f\n", soma_lucro);
-    if (soma_bruto > 0.0) {
+    fprintf(saida, "Vendas consideradas: %d\n", total_concluidas); // quantas vendas
+    fprintf(saida, "Receita bruta:       R$ %.2f\n", soma_bruto); // receita sem desconto
+    fprintf(saida, "Descontos:           R$ %.2f\n", soma_desconto); // total de descontos
+    fprintf(saida, "Custo dos produtos:  R$ %.2f\n", soma_custo); // custo total
+    fprintf(saida, "Lucro estimado:      R$ %.2f\n", soma_lucro); // lucro total
+    if (soma_bruto > 0.0) { // evita dividir por zero
         fprintf(saida, "Margem sobre a receita bruta: %.2f%%\n", soma_lucro / soma_bruto * 100.0); // %% imprime '%'
     }
 }
@@ -1940,12 +1940,12 @@ void relatorioLucro(venda *vendas, int total_vendas) {
     limpaTela();
     escreverRelatorioLucro(stdout, vendas, total_vendas);
 
-    FILE *arq = abrirArquivoRelatorio(ARQ_REL_LUCRO);
+    FILE *arq = abrirArquivoRelatorio(ARQ_REL_LUCRO); // abre o .txt do relatorio
     if (arq != NULL) {
         escreverRelatorioLucro(arq, vendas, total_vendas);
-        finalizarRelatorio(arq, ARQ_REL_LUCRO);
+        finalizarRelatorio(arq, ARQ_REL_LUCRO); // fecha e avisa que salvou
     }
-    pausar();
+    pausar(); // espera o usuario apertar Enter
 }
 
 // ============================================================================
@@ -1955,16 +1955,16 @@ void relatorioLucro(venda *vendas, int total_vendas) {
 // Monta a tabela (apenas vendas concluidas), ordenada por total decrescente.
 // Retorna 0 se faltar memoria.
 int montarTabelaCategorias(venda *vendas, int total_vendas, linha_categoria **tabela, int *total_categorias) {
-    *tabela = NULL;
-    *total_categorias = 0;
+    *tabela = NULL; // comeca sem tabela
+    *total_categorias = 0; // comeca com zero categorias
 
     long long total_itens = 0;
     for (int i = 0; i < total_vendas; i++) {
-        if (vendas[i].status == VENDA_CONCLUIDA) {
-            total_itens += contarItensValidos(vendas[i]);
+        if (vendas[i].status == VENDA_CONCLUIDA) { // so vendas concluidas contam
+            total_itens += contarItensValidos(vendas[i]); // soma os itens (maximo de linhas distintas)
         }
     }
-    if (total_itens == 0) {
+    if (total_itens == 0) { // nada vendido: ranking vazio
         return 1;
     }
 
