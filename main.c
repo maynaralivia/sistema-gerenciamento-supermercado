@@ -1741,11 +1741,11 @@ void escreverRelatorioRanking(FILE *saida, item_ranking *ranking, int total_rank
         return;
     }
 
+    fprintf(saida, "=====================================================\n"); 
+    fprintf(saida, "%-4s | %-6s | %-25s | %-10s\n", "POS", "COD", "NOME", "QTD VENDIDA"); // cabecalho da tabela
     fprintf(saida, "=====================================================\n");
-    fprintf(saida, "%-4s | %-6s | %-25s | %-10s\n", "POS", "COD", "NOME", "QTD VENDIDA");
-    fprintf(saida, "=====================================================\n");
-    for (int i = 0; i < total_ranking; i++) {
-        fprintf(saida, "%-4d | %-6d | %-25.25s | %11lld\n",
+    for (int i = 0; i < total_ranking; i++) { // imprime do mais vendido ao menos
+        fprintf(saida, "%-4d | %-6d | %-25.25s | %11lld\n", // linha: posicao, codigo, nome, quantidade (%lld = long long)
                 i + 1, ranking[i].codigo, ranking[i].nome, ranking[i].quantidade);
     }
     fprintf(saida, "=====================================================\n");
@@ -1753,25 +1753,25 @@ void escreverRelatorioRanking(FILE *saida, item_ranking *ranking, int total_rank
 
 void relatorioRanking(venda *vendas, int total_vendas) {
     limpaTela();
-    item_ranking *ranking = NULL;
-    int total_ranking = 0;
+    item_ranking *ranking = NULL; // ponteiro que recebera o ranking
+    int total_ranking = 0; // tamanho do ranking
 
-    if (!montarRanking(vendas, total_vendas, &ranking, &total_ranking)) {
+    if (!montarRanking(vendas, total_vendas, &ranking, &total_ranking)) { // monta o ranking (0 = faltou memoria)
         printf("Erro: memoria insuficiente para gerar o ranking.\n");
-        pausar();
+        pausar(); // espera o usuario apertar Enter
         return;
     }
 
-    escreverRelatorioRanking(stdout, ranking, total_ranking);
+    escreverRelatorioRanking(stdout, ranking, total_ranking); // mostra na tela
 
-    FILE *arq = abrirArquivoRelatorio(ARQ_REL_RANKING);
+    FILE *arq = abrirArquivoRelatorio(ARQ_REL_RANKING); // abre o .txt do relatorio
     if (arq != NULL) {
-        escreverRelatorioRanking(arq, ranking, total_ranking);
-        finalizarRelatorio(arq, ARQ_REL_RANKING);
+        escreverRelatorioRanking(arq, ranking, total_ranking); // salva no arquivo
+        finalizarRelatorio(arq, ARQ_REL_RANKING); // fecha e avisa que salvou
     }
 
     free(ranking); // libera a memoria (free(NULL) e permitido)
-    pausar();
+    pausar(); // espera o usuario apertar Enter
 }
 
 // ============================================================================
@@ -1779,36 +1779,36 @@ void relatorioRanking(venda *vendas, int total_vendas) {
 // ============================================================================
 void escreverRelatorioFaturamento(FILE *saida, venda *vendas, int total_vendas,
                                   time_t inicio, time_t fim) {
-    char data_inicial[TAM_DATA], data_final[TAM_DATA], data_dia[TAM_DATA];
-    formatarData(inicio, data_inicial);
-    formatarData(fim, data_final);
+    char data_inicial[TAM_DATA], data_final[TAM_DATA], data_dia[TAM_DATA]; // textos das datas
+    formatarData(inicio, data_inicial); // time_t -> "DD/MM/AAAA"
+    formatarData(fim, data_final); // time_t -> "DD/MM/AAAA"
 
-    cabecalhoRelatorio(saida, "FATURAMENTO POR PERIODO");
-    fprintf(saida, "Periodo: %s a %s\n", data_inicial, data_final);
+    cabecalhoRelatorio(saida, "FATURAMENTO POR PERIODO"); // titulo + data
+    fprintf(saida, "Periodo: %s a %s\n", data_inicial, data_final); // mostra o periodo pedido
     fprintf(saida, "=====================================================\n");
-    fprintf(saida, "%-12s | %-8s | %-14s\n", "DATA", "VENDAS", "FATURAMENTO");
+    fprintf(saida, "%-12s | %-8s | %-14s\n", "DATA", "VENDAS", "FATURAMENTO"); // cabecalho da tabela
     fprintf(saida, "=====================================================\n");
 
     int total_concluidas = 0, total_canceladas = 0; // contadores do periodo
-    double faturamento_total = 0.0;
+    double faturamento_total = 0.0; // soma do dinheiro das vendas concluidas
 
     // Percorre o periodo dia a dia, comecando em 00:00:00 do dia inicial
     struct tm dia_info = *localtime(&inicio); // copia a struct (localtime reaproveita o mesmo espaco)
-    dia_info.tm_hour = 0;
+    dia_info.tm_hour = 0; // volta para 00:00:00 do dia inicial
     dia_info.tm_min = 0;
     dia_info.tm_sec = 0;
     dia_info.tm_isdst = -1;
-    time_t inicio_dia = mktime(&dia_info);
+    time_t inicio_dia = mktime(&dia_info); // converte de volta para time_t
 
-    while (inicio_dia != (time_t)-1 && inicio_dia <= fim) {
-        struct tm prox_info = dia_info;
+    while (inicio_dia != (time_t)-1 && inicio_dia <= fim) { // repete dia a dia ate passar da data final
+        struct tm prox_info = dia_info; // copia para calcular o dia seguinte
         prox_info.tm_mday += 1;  // dia seguinte (mktime ajusta fim de mes/ano sozinho)
         prox_info.tm_isdst = -1;
-        time_t prox_dia = mktime(&prox_info);
+        time_t prox_dia = mktime(&prox_info); // inicio do dia seguinte
         if (prox_dia == (time_t)-1) break; // protege contra erro de conversao
 
-        int concluidas_dia = 0;
-        double faturamento_dia = 0.0;
+        int concluidas_dia = 0; // vendas concluidas deste dia
+        double faturamento_dia = 0.0; // dinheiro deste dia
 
         for (int i = 0; i < total_vendas; i++) {
             if (vendas[i].data >= inicio_dia && vendas[i].data < prox_dia) { // venda caiu neste dia
