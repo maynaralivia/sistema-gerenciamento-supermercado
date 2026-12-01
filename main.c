@@ -247,6 +247,10 @@ int compararStringsSemCase(const char *s1, const char *s2) {//recebe dois pontei
 void garantirFimDeString(char texto[], int tamanho) {
     texto[tamanho - 1] = '\0'; // a ultima posicao sempre vira o terminador
 }
+// Garante que o texto termina em '\0' dentro do vetor (evita ler fora dele)
+void garantirFimDeString(char texto[], int tamanho) {
+    texto[tamanho - 1] = '\0'; // a ultima posicao sempre vira o terminador
+}
 //funcoes auxiliares de produtos 
 // Exibe os dados completos de um unico produto
 void exibirDetalhesProduto(produto p) {//declara a funcao sem retorno recebendo uma copia da struct produto chamada p 
@@ -297,114 +301,99 @@ void ordenarProdutos(produto *produtos, int total_produtos, int criterio) {//fun
         }
     }
 }
-// PARTE 1 - PRODUTOS E ESTOQUE (PLACEHOLDERS)
-// ============================================================================
-// >>> PARTE 3: VALIDACAO DOS DADOS CARREGADOS <<<
-// ============================================================================
-// ----------------------------------------------------------------------------
-// Validacao dos dados lidos do arquivo (o arquivo pode ter sido alterado ou
-// danificado fora do programa; um registro invalido faria o sistema travar).
-// ----------------------------------------------------------------------------
-
-// Garante que o texto termina em '\0' dentro do vetor (evita ler fora dele)
-void garantirFimDeString(char texto[], int tamanho) {
-    texto[tamanho - 1] = '\0'; // a ultima posicao sempre vira o terminador
-}
-
+// PRODUTOS
 // Retorna 1 se os campos do produto fazem sentido (>= funciona como filtro de NaN tambem)
-int produtoValido(const produto *p) {
+int produtoValido(const produto *p){//funcao que recebe um ponteiro constante para uma struct
     return p->codigo >= 1 && p->qtd_estoque >= 0 && p->estoque_minimo >= 0 &&
-           p->preco_custo >= 0.0 && p->preco_venda >= 0.0;
+           p->preco_custo >= 0.0 && p->preco_venda >= 0.0; //retorna 1 somente se todas as condicoes forem verdadeiras simultaneamente 
 }
+//valida a integridade de uma venda completa e de cada um dos seus itens
+int vendaValida(const venda *v){//recebe um ponteiro cosntante para uma struct 
+    if (v->codigo < 1 || v->contador_itens < 0 || v->contador_itens > MAX_ITENS) return 0;//rejeita a venda se o codigo for menor, se a qtd de itens for negativa ou se ultrapassar a capacidade maxima do vetor
+    if (v->status != VENDA_CONCLUIDA && v->status != VENDA_CANCELADA) return 0;//garante q o campo status seja exclusivamente 1 ou 0 
+    if (!(v->desconto >= 0.0 && v->desconto <= 100.0)) return 0;//verifica se o percentual de desconto esta entre 0 e 100 
+    if (!(v->valor_total >= 0.0 && v->valor_pago >= 0.0 && v->troco >= 0.0)) return 0;//asseguram que o total, o valor pago e o troco seja, numeros validos e nao negativos
 
-// Retorna 1 se os campos da venda (e de todos os seus itens) fazem sentido
-int vendaValida(const venda *v) {
-    if (v->codigo < 1 || v->contador_itens < 0 || v->contador_itens > MAX_ITENS) return 0;
-    if (v->status != VENDA_CONCLUIDA && v->status != VENDA_CANCELADA) return 0;
-    if (!(v->desconto >= 0.0 && v->desconto <= 100.0)) return 0;
-    if (!(v->valor_total >= 0.0 && v->valor_pago >= 0.0 && v->troco >= 0.0)) return 0;
-
-    for (int i = 0; i < v->contador_itens; i++) {
-        if (v->itens[i].codigo_produto < 1 || v->itens[i].quantidade < 1) return 0;
-        if (!(v->itens[i].preco_unitario >= 0.0 && v->itens[i].preco_custo >= 0.0)) return 0;
+    for (int i = 0; i < v->contador_itens; i++){//inicia um laco para inspencionar individualmente cada item registrado dentro da venda 
+        if (v->itens[i].codigo_produto < 1 || v->itens[i].quantidade < 1) return 0;//rejeita se algum item tiver codigo invalido ou qtd vendida menor q 1
+        if (!(v->itens[i].preco_unitario >= 0.0 && v->itens[i].preco_custo >= 0.0)) return 0;//renjeita se o preco unitario ou o preco de usto do item for negativo 
     }
     return 1;
 }
 
 // Valida todos os produtos carregados e confere se nao ha codigos repetidos
-int validarProdutosCarregados(produto *produtos, int total_produtos) {
-    for (int i = 0; i < total_produtos; i++) {
-        garantirFimDeString(produtos[i].nome, TAM_NOME);
+int validarProdutosCarregados(produto *produtos, int total_produtos){//recebe o vetor produtos e a qtd de registros lidos
+    for (int i = 0; i < total_produtos; i++) {//percorre cada produto carregado do indice 0 ate total_produtos-1
+        garantirFimDeString(produtos[i].nome, TAM_NOME);//chama a funcao auxiliar que forca o caractere na ultima posicao dos vetores nome e categoria evitando leitura fora dos limites da string
         garantirFimDeString(produtos[i].categoria, TAM_CATEGORIA);
-        if (!produtoValido(&produtos[i])) return 0;
-        for (int j = 0; j < i; j++) { // codigo unico (requisito do trabalho)
+        if (!produtoValido(&produtos[i])) return 0;//passa o endereco do produto atual para produtoValido(), se retornar 0, aborta a funcao 
+        for (int j = 0; j < i; j++) { // laco interno que compara o codigo do produto atual com todos os produtos anteriores, se encontrar, retorna 0 para impedir a duplicidade de chaves primarias 
             if (produtos[j].codigo == produtos[i].codigo) return 0;
         }
     }
-    return 1;
+    return 1;//retorna 1 indicando que toda a base de produtos carregada esta integra 
 }
-
 // Valida todas as vendas carregadas e confere se nao ha codigos repetidos
-int validarVendasCarregadas(venda *vendas, int total_vendas) {
-    for (int i = 0; i < total_vendas; i++) {
+int validarVendasCarregadas(venda *vendas, int total_vendas){//funcao que recebe o vetor dinamico e o total de registros carregados
+    for (int i = 0; i < total_vendas; i++) {//laço que inspeciona cada venda i do historico carregado 
         for (int j = 0; j < vendas[i].contador_itens && j < MAX_ITENS; j++) {
             garantirFimDeString(vendas[i].itens[j].nome, TAM_NOME); // Protege strings dos itens
             garantirFimDeString(vendas[i].itens[j].categoria, TAM_CATEGORIA);
         }
-        if (!vendaValida(&vendas[i])) return 0; // Valida valores e itens da venda
-        for (int j = 0; j < i; j++) {  // Barra códigos de venda repetidos
+        if (!vendaValida(&vendas[i])) return 0; // passa o endereco da venda atual para a funcao vendaValida() que verifica se o codigo, status, descontos, totais e itens tem valores logicos 
+        for (int j = 0; j < i; j++) {  // compara o codigo da venda atual i com o de todas as vendas anteriores, se encontrar duplicado, retorna 0 
             if (vendas[j].codigo == vendas[i].codigo) return 0;
         }
     }
-    return 1;
+    return 1;//se todas as vendas passaram por todas as verificacoes sem erros, retorna 1 
 }
 
-// Renomeia um arquivo com problema para "nome.corrompido".
-// Assim, o salvamento seguinte nao sobrescreve (e nao perde) os dados originais.
-void preservarArquivoCorrompido(const char *nome_arquivo) {
-    char nome_novo[80];
-    snprintf(nome_novo, sizeof(nome_novo), "%s.corrompido", nome_arquivo);
-    remove(nome_novo); // apaga uma copia anterior, se existir
-    if (rename(nome_arquivo, nome_novo) == 0) {
-        printf("O arquivo original foi guardado como \"%s\".\n", nome_novo);
+//cria uma copia de seguranca do arquivo original caso ele apresente erros, evitando que o ssitema sobrescreva e destrua os dados antigos na proxima gravacao 
+void preservarArquivoCorrompido(const char *nome_arquivo){//recebe o nome do arquivo problematico 
+    char nome_novo[80];//declara um vetor de 80 caracteres para montar o novo nome do arquivo de backup
+    snprintf(nome_novo, sizeof(nome_novo), "%s.corrompido", nome_arquivo);//formata o novo nome com seguranca concatenando .corrompido ao final do nome original 
+    remove(nome_novo); // exclui um eventual arquivo .corrompido de uma falha anterior 
+    if (rename(nome_arquivo, nome_novo) == 0) {//renomeia o arquivo defeituoso para o nome de backup
+        printf("O arquivo original foi guardado como \"%s\".\n", nome_novo);//se tiver sucesso, exibe uma mensagem informando que o arq original foi preservado
     }
 }
-// ARMAZENAMENTO DE PRODUTOS
-// Formato de produtos.txt: 1a linha = total; depois, para cada produto:
-// codigo / nome / categoria / "custo venda estoque minimo"
-int salvarProdutos(const produto *produtos, int total_produtos) {
-    FILE *f = fopen(ARQ_TEMP, "w");
-    if (f == NULL) {
+//grava todo o vetor de produtos em memoria para o disco usando uma estrategia de arquivo temporario para evitar perda de dados 
+int salvarProdutos(const produto *produtos, int total_produtos){//recebe o vetor de produtos e o total de itens 
+    FILE *f = fopen(ARQ_TEMP, "w");//abre ou cria o arq temporario em modo de escrita 
+    if (f == NULL) {//verifica se o SO conseguiu abrir o arquivo, se falhou, exibe um aviso 
         printf("Aviso: nao foi possivel salvar os produtos.\n");
         return 0;
     }
 
-    fprintf(f, "%d\n", total_produtos);
-    for (int i = 0; i < total_produtos; i++) {
-        fprintf(f, "%d\n%s\n%s\n%.6f %.6f %d %d\n",
-                produtos[i].codigo, produtos[i].nome, produtos[i].categoria,
-                produtos[i].preco_custo, produtos[i].preco_venda,
-                produtos[i].qtd_estoque, produtos[i].estoque_minimo);
+    fprintf(f, "%d\n", total_produtos);//escreve na primeira linha do arquivo a qtd total de produtos que serao gravados logo abaixo
+    for (int i = 0; i < total_produtos; i++) {//inicia um laco para gravar cada protudo cadastrado
+        fprintf(f, "%d\n%s\n%s\n%.6f %.6f %d %d\n",//escreve os dados do produto i em 4 linhas distintas
+            produtos[i].codigo, produtos[i].nome, 
+            produtos[i].categoria, 
+            produtos[i].preco_custo, 
+            produtos[i].preco_venda,
+            produtos[i].qtd_estoque,
+            produtos[i].estoque_minimo);
     }
 
     // so troca o arquivo antigo se o temporario foi gravado por inteiro
-    if (fclose(f) != 0 || !substituirArquivo(ARQ_TEMP, ARQ_PRODUTOS)) {
-        printf("Aviso: falha ao gravar o arquivo de produtos.\n");
+    if (fclose(f) != 0 || !substituirArquivo(ARQ_TEMP, ARQ_PRODUTOS)) {//fecha o arquivo temporario e chama substituirArquivo() para renomear
+        printf("Aviso: falha ao gravar o arquivo de produtos.\n");//se falhar, avisa
         return 0;
     }
-    return 1;
+    return 1;//confirma a gravacao completa e encerra a funcao 
 }
 
 // Le um produto do arquivo. Devolve 1 se leu completo, 0 se faltou algo.
-int lerProdutoDoArquivo(FILE *f, produto *p) {
-    char linha[256];
+int lerProdutoDoArquivo(FILE *f, produto *p) {//recebe o ponteiro do arquivo f ja aberto para leitura e o ponteiro p onde os dados lidos serao armazenados 
+    char linha[256];//cria um buffer temporario para cada linha do arquivo antes de converte-la
 
-    if (!lerLinhaArquivo(f, linha, sizeof(linha)) || sscanf(linha, "%d", &p->codigo) != 1) return 0;
-    if (!lerLinhaArquivo(f, linha, sizeof(linha))) return 0;
+    if (!lerLinhaArquivo(f, linha, sizeof(linha)) || sscanf(linha, "%d", &p->codigo) != 1) return 0; //le a primeira linha do registro e extrai o inteiro codigo via sscanf
+    if (!lerLinhaArquivo(f, linha, sizeof(linha))) return 0;//le a 2 linha do registro e copia com seguranca para p->nome usando snprint
     snprintf(p->nome, TAM_NOME, "%s", linha);
-    if (!lerLinhaArquivo(f, linha, sizeof(linha))) return 0;
+    if (!lerLinhaArquivo(f, linha, sizeof(linha))) return 0;//le  a 3 linha e a copia com seguranca
     snprintf(p->categoria, TAM_CATEGORIA, "%s", linha);
-    if (!lerLinhaArquivo(f, linha, sizeof(linha)) ||
+    if (!lerLinhaArquivo(f, linha, sizeof(linha)) || //le a 4 linha para extrair exatamente os 4 valores numericos, se falhar retorna 0 
         sscanf(linha, "%lf %lf %d %d", &p->preco_custo, &p->preco_venda,
                &p->qtd_estoque, &p->estoque_minimo) != 4) return 0;
     return 1;
