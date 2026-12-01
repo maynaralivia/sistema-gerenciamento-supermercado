@@ -1721,31 +1721,32 @@ int montarRanking(venda *vendas, int total_vendas, item_ranking **ranking, int *
     }
 
     // Selection Sort decrescente por quantidade (sem funcoes prontas de ordenacao)
-    for (int i = 0; i < quantidade_lista - 1; i++) {
-        int indice_maior = i;
-        for (int j = i + 1; j < quantidade_lista; j++) {
-            if (lista[j].quantidade > lista[indice_maior].quantidade ||
+    for (int i = 0; i < quantidade_lista - 1; i++) { // Selection Sort: para cada posicao...
+        int indice_maior = i; //...assume que o maior esta aqui...
+        for (int j = i + 1; j < quantidade_lista; j++) { // ...e compara com os seguintes
+            if (lista[j].quantidade > lista[indice_maior].quantidade || // achou um maior?
                 (lista[j].quantidade == lista[indice_maior].quantidade &&
                  lista[j].codigo < lista[indice_maior].codigo)) { // empate: menor codigo primeiro
-                indice_maior = j;
+                indice_maior = j; // guarda o novo maior
             }
         }
-        if (indice_maior != i) {
-            item_ranking temp = lista[i];
+        if (indice_maior != i) { // precisa trocar?
+            item_ranking temp = lista[i]; // troca (usa temp para nao perder um dos valores)
             lista[i] = lista[indice_maior];
             lista[indice_maior] = temp;
         }
     }
 
-    *ranking = lista;
-    *total_ranking = quantidade_lista;
+    *ranking = lista; // entrega a lista ao chamador
+    *total_ranking = quantidade_lista; // entrega o tamanho
     return 1;
 }
 
 void escreverRelatorioRanking(FILE *saida, item_ranking *ranking, int total_ranking) {
-    cabecalhoRelatorio(saida, "RANKING MAIS VENDIDOS");
+    cabecalhoRelatorio(saida, "RANKING MAIS VENDIDOS"); // titulo + data
 
-    if (total_ranking == 0) {
+
+    if (total_ranking == 0) { // sem vendas
         fprintf(saida, "Nenhuma venda concluida registrada.\n");
         return;
     }
