@@ -1513,9 +1513,7 @@ void menuVendas(venda **vendas, int *total_vendas, int *capacidade_vendas,
     } while (opcao != 0);
 }
 
-// ============================================================================
-// --- INICIO PARTE 3 (B) - RELATORIOS ---
-// ============================================================================
+// --- INICIO - RELATORIOS ---
 
 // Nomes dos arquivos de relatorio (sobrescritos a cada geracao)
 #define ARQ_REL_ESTOQUE "relatorio_estoque.txt"          // relatorio 1
@@ -1539,11 +1537,9 @@ typedef struct linha_categoria{
     long long total;               // total de unidades da categoria
 }linha_categoria;
 
-// ============================================================================
 // FUNCOES AUXILIARES DOS RELATORIOS
 // Cada relatorio é escrito por uma função que recebe um FILE *saida.
 // Chamando-a com stdout ele aparece na tela; chamando-a com um arquivo ele é salvo.
-// ============================================================================
 
 // Desenha uma linha de '=' (na tela ou no arquivo) com a largura informada
 void desenhaLinhaRelatorio(FILE *saida, int largura) {
@@ -2009,134 +2005,132 @@ int montarTabelaCategorias(venda *vendas, int total_vendas, linha_categoria **ta
     }
 
     linha_categoria *lista = malloc((size_t)total_itens * sizeof(linha_categoria));
-    if (lista == NULL) {
+    if (lista == NULL) { // reserva memoria para a tabela
         return 0;
     }
-    int quantidade_lista = 0;
+    int quantidade_lista = 0; // quantas linhas ja foram criadas
 
     for (int i = 0; i < total_vendas; i++) {
-        if (vendas[i].status != VENDA_CONCLUIDA) continue;
+        if (vendas[i].status != VENDA_CONCLUIDA) continue; // cancelada: pula
 
         int dia = diaDaSemana(vendas[i].data); // 0 a 6
         if (dia < 0 || dia > 6) continue;      // protecao extra
 
-        for (int j = 0; j < contarItensValidos(vendas[i]); j++) {
-            item_venda item = vendas[i].itens[j];
+        for (int j = 0; j < contarItensValidos(vendas[i]); j++) { // para cada item da venda
+            item_venda item = vendas[i].itens[j]; // copia o item atual
 
             int pos = -1; // procura a categoria (ignorando maiusculas/minusculas)
-            for (int k = 0; k < quantidade_lista; k++) {
-                if (compararStringsSemCase(lista[k].categoria, item.categoria) == 0) {
-                    pos = k;
-                    break;
+            for (int k = 0; k < quantidade_lista; k++) { // procura a categoria na lista
+                if (compararStringsSemCase(lista[k].categoria, item.categoria) == 0) { // mesma categoria (ignora maiuscula/minuscula)?
+                    pos = k; // guarda a posicao
+                    break; // achou: para de procurar
                 }
             }
             if (pos == -1) { // categoria nova: cria a linha zerada
-                pos = quantidade_lista;
-                snprintf(lista[pos].categoria, TAM_CATEGORIA, "%s", item.categoria);
-                for (int d = 0; d < 7; d++) {
-                    lista[pos].por_dia[d] = 0;
+                pos = quantidade_lista; // cria a linha no fim da lista
+                snprintf(lista[pos].categoria, TAM_CATEGORIA, "%s", item.categoria); // guarda o nome da categoria
+                for (int d = 0; d < 7; d++) { // para cada dia da semana
+                    lista[pos].por_dia[d] = 0; // zera o contador do dia
                 }
-                lista[pos].total = 0;
-                quantidade_lista++;
+                lista[pos].total = 0; // zera o total
+                quantidade_lista++; // agora a lista tem uma linha a mais
             }
-            lista[pos].por_dia[dia] += item.quantidade;
-            lista[pos].total += item.quantidade;
+            lista[pos].por_dia[dia] += item.quantidade; // soma no dia da semana da venda
+            lista[pos].total += item.quantidade; // soma no total da categoria
         }
     }
 
     // Selection Sort decrescente por total (a 1a linha sera a categoria lider)
-    for (int i = 0; i < quantidade_lista - 1; i++) {
-        int indice_maior = i;
-        for (int j = i + 1; j < quantidade_lista; j++) {
-            if (lista[j].total > lista[indice_maior].total) {
-                indice_maior = j;
+    for (int i = 0; i < quantidade_lista - 1; i++) { // Selection Sort: para cada posicao...
+        int indice_maior = i; // ...assume que o maior esta aqui...
+        for (int j = i + 1; j < quantidade_lista; j++) { // ...e compara com os seguintes
+            if (lista[j].total > lista[indice_maior].total) { // achou categoria com mais unidades?
+                indice_maior = j; // guarda o novo maior
             }
         }
-        if (indice_maior != i) {
-            linha_categoria temp = lista[i];
+        if (indice_maior != i) { // precisa trocar?
+            linha_categoria temp = lista[i]; // troca (usa temp)
             lista[i] = lista[indice_maior];
             lista[indice_maior] = temp;
         }
     }
 
-    *tabela = lista;
-    *total_categorias = quantidade_lista;
+    *tabela = lista; // entrega a tabela ao chamador
+    *total_categorias = quantidade_lista; // entrega o tamanho
     return 1;
 }
 
 void escreverRelatorioCategoria(FILE *saida, linha_categoria *tabela, int total_categorias) {
-    const char *nomes_dias[7] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"};
+    const char *nomes_dias[7] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"}; // nomes na ordem 0 a 6
 
-    cabecalhoRelatorio(saida, "VENDAS POR CATEGORIA/DIA");
+    cabecalhoRelatorio(saida, "VENDAS POR CATEGORIA/DIA"); // titulo + data
 
-    if (total_categorias == 0) {
+    if (total_categorias == 0) { // sem vendas
         fprintf(saida, "Nenhuma venda concluida registrada.\n");
         return;
     }
 
     fprintf(saida, "=========================================================================\n");
-    fprintf(saida, "%-20s", "CATEGORIA");
-    for (int d = 0; d < 7; d++) {
-        fprintf(saida, " | %5s", nomes_dias[d]);
+    fprintf(saida, "%-20s", "CATEGORIA"); // cabecalho: coluna da categoria
+    for (int d = 0; d < 7; d++) { // para cada dia da semana
+        fprintf(saida, " | %5s", nomes_dias[d]); // uma coluna por dia
     }
-    fprintf(saida, " | %7s\n", "TOTAL");
+    fprintf(saida, " | %7s\n", "TOTAL"); // coluna do total
     fprintf(saida, "=========================================================================\n");
 
-    for (int i = 0; i < total_categorias; i++) {
-        fprintf(saida, "%-20.20s", tabela[i].categoria);
-        for (int d = 0; d < 7; d++) {
-            fprintf(saida, " | %5lld", tabela[i].por_dia[d]);
+    for (int i = 0; i < total_categorias; i++) { // uma linha por categoria
+        fprintf(saida, "%-20.20s", tabela[i].categoria); // nome da categoria
+        for (int d = 0; d < 7; d++) { // para cada dia da semana
+            fprintf(saida, " | %5lld", tabela[i].por_dia[d]); // unidades daquele dia
         }
-        fprintf(saida, " | %7lld\n", tabela[i].total);
+        fprintf(saida, " | %7lld\n", tabela[i].total); // total da categoria
     }
     fprintf(saida, "=========================================================================\n");
 
     // Como a tabela esta ordenada, a 1a linha e a lider; varre para detectar empates
-    long long maior_total = tabela[0].total;
-    int lideres = 0;
-    for (int i = 0; i < total_categorias; i++) {
-        if (tabela[i].total == maior_total) lideres++;
+    long long maior_total = tabela[0].total; // tabela ordenada: a 1a e a lider
+    int lideres = 0; // quantas categorias empatam no topo
+    for (int i = 0; i < total_categorias; i++) { // uma linha por categoria
+        if (tabela[i].total == maior_total) lideres++; // conta empates
     }
-    if (lideres == 1) {
-        fprintf(saida, "Categoria mais vendida: %s (%lld unidades)\n", tabela[0].categoria, maior_total);
+    if (lideres == 1) { // so uma lider?
+        fprintf(saida, "Categoria mais vendida: %s (%lld unidades)\n", tabela[0].categoria, maior_total); // mostra a categoria mais vendida
     } else {
-        fprintf(saida, "Empate entre %d categorias com %lld unidades cada:\n", lideres, maior_total);
-        for (int i = 0; i < total_categorias; i++) {
-            if (tabela[i].total == maior_total) fprintf(saida, " - %s\n", tabela[i].categoria);
+        fprintf(saida, "Empate entre %d categorias com %lld unidades cada:\n", lideres, maior_total); // avisa o empate
+        for (int i = 0; i < total_categorias; i++) { // uma linha por categoria
+            if (tabela[i].total == maior_total) fprintf(saida, " - %s\n", tabela[i].categoria); // lista as empatadas
         }
     }
 }
 
 void relatorioCategoriaDiaSemana(venda *vendas, int total_vendas) {
     limpaTela();
-    linha_categoria *tabela = NULL;
-    int total_categorias = 0;
+    linha_categoria *tabela = NULL; // ponteiro que recebera a tabela
+    int total_categorias = 0; // tamanho da tabela
 
-    if (!montarTabelaCategorias(vendas, total_vendas, &tabela, &total_categorias)) {
+    if (!montarTabelaCategorias(vendas, total_vendas, &tabela, &total_categorias)) { // monta a tabela (0 = faltou memoria)
         printf("Erro: memoria insuficiente para gerar o relatorio.\n");
-        pausar();
+        pausar(); // espera o usuario apertar Enter
         return;
     }
 
-    escreverRelatorioCategoria(stdout, tabela, total_categorias);
+    escreverRelatorioCategoria(stdout, tabela, total_categorias); // mostra na tela
 
-    FILE *arq = abrirArquivoRelatorio(ARQ_REL_CATEGORIA);
+    FILE *arq = abrirArquivoRelatorio(ARQ_REL_CATEGORIA); // abre o .txt do relatorio
     if (arq != NULL) {
-        escreverRelatorioCategoria(arq, tabela, total_categorias);
-        finalizarRelatorio(arq, ARQ_REL_CATEGORIA);
+        escreverRelatorioCategoria(arq, tabela, total_categorias); // salva no arquivo
+        finalizarRelatorio(arq, ARQ_REL_CATEGORIA); // fecha e avisa que salvou
     }
 
-    free(tabela);
-    pausar();
+    free(tabela); // libera a memoria do malloc
+    pausar(); // espera o usuario apertar Enter
 }
 
-// ----------------------------------------------------------------------------
-// MENU DE RELATORIOS (substitui o menuRelatorios() simplificado)
-// Agora recebe os vetores de produtos e vendas.
-// ----------------------------------------------------------------------------
+// MENU DE RELATORIOS 
+// recebe os vetores de produtos e vendas.
 void menuRelatorios(produto *produtos, int total_produtos, venda *vendas, int total_vendas) {
-    int opcao;
-    do {
+    int opcao; // opcao escolhida
+    do { // repete o menu ate escolher 0
         limpaTela();
         desenhaBorda();
         printf("     MENU DE RELATORIOS\n");
@@ -2150,9 +2144,9 @@ void menuRelatorios(produto *produtos, int total_produtos, venda *vendas, int to
         printf("0. Voltar\n");
         desenhaBorda();
 
-        opcao = lerInteiro("Escolha uma opcao: ", 0, 6);
+        opcao = lerInteiro("Escolha uma opcao: ", 0, 6); / le a opcao validada (0 a 6)
 
-        switch (opcao) {
+        switch (opcao) { // chama o relatorio escolhido
             case 1: relatorioEstoque(produtos, total_produtos); break;
             case 2: relatorioEstoqueBaixo(produtos, total_produtos); break;
             case 3: relatorioRanking(vendas, total_vendas); break;
@@ -2161,12 +2155,10 @@ void menuRelatorios(produto *produtos, int total_produtos, venda *vendas, int to
             case 6: relatorioCategoriaDiaSemana(vendas, total_vendas); break;
             case 0: break;
         }
-    } while (opcao != 0);
+    } while (opcao != 0); // volta ao menu principal quando for 0
 }
 
-// ============================================================================
-// >>> FIM PARTE 3 (B) <<<
-// ============================================================================
+// >>> FIM - RELATORIOS <<<
 
 // FUNCAO PRINCIPAL
 int main() {
