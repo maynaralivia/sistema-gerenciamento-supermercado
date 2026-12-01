@@ -1627,38 +1627,39 @@ void relatorioEstoque(produto *produtos, int total_produtos) {
     limpaTela();
     escreverRelatorioEstoque(stdout, produtos, total_produtos); // mostra na tela
 
-    FILE *arq = abrirArquivoRelatorio(ARQ_REL_ESTOQUE);
+    FILE *arq = abrirArquivoRelatorio(ARQ_REL_ESTOQUE); // abre o .txt do relatorio
     if (arq != NULL) {
         escreverRelatorioEstoque(arq, produtos, total_produtos); // salva no arquivo
-        finalizarRelatorio(arq, ARQ_REL_ESTOQUE);
+        finalizarRelatorio(arq, ARQ_REL_ESTOQUE); // fecha e avisa que salvou
     }
-    pausar();
+    pausar(); // espera o usuario apertar Enter
 }
 
 // ============================================================================
 // RELATORIO 2 - PRODUTOS COM ESTOQUE BAIXO OU ZERADO
 // ============================================================================
 void escreverRelatorioEstoqueBaixo(FILE *saida, produto *produtos, int total_produtos) {
-    cabecalhoRelatorio(saida, "ESTOQUE BAIXO OU ZERADO");
-    int encontrados = 0;
+    cabecalhoRelatorio(saida, "ESTOQUE BAIXO OU ZERADO"); // titulo + data
+    int encontrados = 0; // conta produtos que precisam de reposicao
 
     fprintf(saida, "===========================================================================\n");
-    fprintf(saida, "%-6s | %-25s | %-15s | %-7s | %-7s | %-8s\n",
+    fprintf(saida, "%-6s | %-25s | %-15s | %-7s | %-7s | %-8s\n", // cabecalho da tabela (%-6s = texto alinhado a esquerda)
             "COD", "NOME", "CATEGORIA", "ATUAL", "MINIMO", "SITUACAO");
     fprintf(saida, "===========================================================================\n");
 
     for (int i = 0; i < total_produtos; i++) {
         if (produtos[i].qtd_estoque <= produtos[i].estoque_minimo) { // inferior ou igual ao minimo
-            const char *situacao = (produtos[i].qtd_estoque == 0) ? "ZERADO" : "BAIXO";
-            fprintf(saida, "%-6d | %-25.25s | %-15.15s | %7d | %7d | %-8s\n",
+            const char *situacao = (produtos[i].qtd_estoque == 0) ? "ZERADO" : "BAIXO"; // zero = ZERADO, senao BAIXO
+            fprintf(saida, "%-6d | %-25.25s | %-15.15s | %7d | %7d | %-8s\n", // linha do produto (%.25s corta o texto em 25 letras)
                     produtos[i].codigo, produtos[i].nome, produtos[i].categoria,
                     produtos[i].qtd_estoque, produtos[i].estoque_minimo, situacao);
-            encontrados++;
+            encontrados++; // conta mais um
+
         }
     }
 
     fprintf(saida, "===========================================================================\n");
-    if (encontrados == 0) {
+    if (encontrados == 0) { // nenhum encontrado?
         fprintf(saida, "Nenhum produto esta com estoque baixo ou zerado.\n");
     } else {
         fprintf(saida, "Total de produtos precisando de reposicao: %d\n", encontrados);
@@ -1669,12 +1670,12 @@ void relatorioEstoqueBaixo(produto *produtos, int total_produtos) {
     limpaTela();
     escreverRelatorioEstoqueBaixo(stdout, produtos, total_produtos);
 
-    FILE *arq = abrirArquivoRelatorio(ARQ_REL_ESTOQUE_BAIXO);
+    FILE *arq = abrirArquivoRelatorio(ARQ_REL_ESTOQUE_BAIXO); // abre o .txt do relatorio
     if (arq != NULL) {
         escreverRelatorioEstoqueBaixo(arq, produtos, total_produtos);
-        finalizarRelatorio(arq, ARQ_REL_ESTOQUE_BAIXO);
+        finalizarRelatorio(arq, ARQ_REL_ESTOQUE_BAIXO); // fecha e avisa que salvou
     }
-    pausar();
+    pausar(); // espera o usuario apertar Enter
 }
 
 // ============================================================================
@@ -1684,24 +1685,24 @@ void relatorioEstoqueBaixo(produto *produtos, int total_produtos) {
 // Usa os dados guardados nos itens da venda, entao funciona mesmo se o produto
 // tiver sido excluido do cadastro depois. Retorna 0 se faltar memoria.
 int montarRanking(venda *vendas, int total_vendas, item_ranking **ranking, int *total_ranking) {
-    *ranking = NULL;
-    *total_ranking = 0;
+    *ranking = NULL; // comeca sem ranking
+    *total_ranking = 0; // comeca com zero linhas
 
     long long total_itens = 0; // maximo de linhas distintas possiveis
     for (int i = 0; i < total_vendas; i++) {
-        if (vendas[i].status == VENDA_CONCLUIDA) {
-            total_itens += contarItensValidos(vendas[i]);
+        if (vendas[i].status == VENDA_CONCLUIDA) { // so vendas concluidas contam
+            total_itens += contarItensValidos(vendas[i]); // soma os itens (maximo de linhas distintas)
         }
     }
-    if (total_itens == 0) {
+    if (total_itens == 0) { // nada vendido: ranking vazio
         return 1; // nada vendido ainda: ranking vazio (nao e erro)
     }
 
-    item_ranking *lista = malloc((size_t)total_itens * sizeof(item_ranking));
-    if (lista == NULL) {
+    item_ranking *lista = malloc((size_t)total_itens * sizeof(item_ranking)); // reserva memoria para o ranking
+    if (lista == NULL) { // malloc falhou: sem memoria
         return 0; // sem memoria
     }
-    int quantidade_lista = 0;
+    int quantidade_lista = 0; // quantas linhas ja foram criadas
 
     for (int i = 0; i < total_vendas; i++) {
         if (vendas[i].status != VENDA_CONCLUIDA) continue; // cancelada nao conta
