@@ -788,9 +788,9 @@ void baixaEstoque(produto *produtos, int total_produtos){//recebe o vetor e o to
     printf("Novo saldo em estoque: %d unidades\n", produtos[idx].qtd_estoque);//exibe o novo saldo 
 
     // Alerta imediato caso a retirada tenha deixado o produto em nivel critico
-    if (produtos[idx].qtd_estoque == 0){//se a retirada zerou completamente o saldo do item 
+    if (produtos[idx].qtd_estoque == 0){//se a retirada zerou completamente o saldo do item , exibe um alerta
         printf("ALERTA: O estoque deste produto agora esta ZERADO!\n");//
-    } else if (produtos[idx].qtd_estoque <= produtos[idx].estoque_minimo) {
+    } else if (produtos[idx].qtd_estoque <= produtos[idx].estoque_minimo) {//caso n tenha zerado, mas tenha ficado <= ao estoque minimo, exibe o aviso 
         printf("ALERTA: Estoque abaixo ou igual ao minimo (%d unidades)!\n",
                produtos[idx].estoque_minimo);
     }
@@ -798,56 +798,56 @@ void baixaEstoque(produto *produtos, int total_produtos){//recebe o vetor e o to
     pausar();
 }
 //funcao para listar produtos com estoque baixo ou zerado
-void listarEstoqueBaixo(produto *produtos, int total_produtos) {
+void listarEstoqueBaixo(produto *produtos, int total_produtos){//recebe o vetor produtos e o total de itens cadastrados 
     limpaTela();
     desenhaBorda();
     printf("  PRODUTOS COM ESTOQUE BAIXO OU ZERADO\n");
     desenhaBorda();
 
-    if (total_produtos == 0) {
+    if (total_produtos == 0) {//verifica se existem produtos no cadastro, se o vetor estiver vazio, informa o usuario 
         printf("Nenhum produto cadastrado no sistema.\n");
         pausar();
         return;
     }
 
-    int encontrados = 0;
+    int encontrados = 0;//inicializa o contador 
 
     printf("===========================================================================\n");
-    printf("%-6s | %-25s | %-15s | %-7s | %-7s | %-8s\n",
+    printf("%-6s | %-25s | %-15s | %-7s | %-7s | %-8s\n",//usa alinhamento à esquerda com largura fixa 
            "COD", "NOME", "CATEGORIA", "ATUAL", "MINIMO", "SITUACAO");
     printf("===========================================================================\n");
 
-    for (int i = 0; i < total_produtos; i++) {
-        if (produtos[i].qtd_estoque <= produtos[i].estoque_minimo) {
-            const char *situacao = (produtos[i].qtd_estoque == 0) ? "ZERADO" : "BAIXO";
+    for (int i = 0; i < total_produtos; i++) {//percorre todo o vetor de produtos cadastrados 
+        if (produtos[i].qtd_estoque <= produtos[i].estoque_minimo) {//filtra apenas os produtos cujo saldo atual eh menor ou igual ao limite configurado 
+            const char *situacao = (produtos[i].qtd_estoque == 0) ? "ZERADO" : "BAIXO";//utiliza o operador ternario ? para classificar o status do item, se o estoque for exatamente 0, aponta para zerado, caso contrario, aponta para baixo 
 
-            printf("%-6d | %-25.25s | %-15.15s | %7d | %7d | %-8s\n",
+            printf("%-6d | %-25.25s | %-15.15s | %7d | %7d | %-8s\n",//imprime os dados do produto em uma linha alinhada com o cabecalho
                    produtos[i].codigo,
                    produtos[i].nome,
                    produtos[i].categoria,
                    produtos[i].qtd_estoque,
                    produtos[i].estoque_minimo,
                    situacao);
-            encontrados++;
+            encontrados++;//incremtna o total de produtos em alerta 
         }
     }
 
     printf("===========================================================================\n");
 
-    if (encontrados == 0) {
+    if (encontrados == 0) {//exibe uma mensagem positiva caso nenhum item esteja em nivel critico
         printf("Tudo certo! Nenhum produto esta com estoque baixo ou zerado.\n");
-    } else {
+    } else {//informa o total de produtos que precisam ser repostos 
         printf("Total de produtos precisando de reposicao: %d\n", encontrados);
     }
 
     pausar();
 }
 
-// SUBMENUS
-void menuProdutos(produto **produtos, int *total_produtos, int *capacidade_produtos) {
+// SUBMENUS DE PRODUTOS 
+void menuProdutos(produto **produtos, int *total_produtos, int *capacidade_produtos) {//recebe ponteiros para as variaveis de controle do vetor dinamico alocadas na main
     int opcao;
     do {
-        limpaTela();
+        limpaTela();//limpa to terminal a cada repeticao de laco 
         desenhaBorda();
         printf("      MENU DE PRODUTOS\n");
         desenhaBorda();
@@ -860,19 +860,19 @@ void menuProdutos(produto **produtos, int *total_produtos, int *capacidade_produ
         desenhaBorda();
 
         opcao = lerInteiro("Escolha uma opcao: ", 0, 5);
-
+        //le e valida a esclha do usuario, garantindo que seja um numero dentre o intervalo permitido
         switch (opcao) {
-            case 1: cadastrarProduto(produtos, total_produtos, capacidade_produtos); break;
-            case 2: listarProdutos(*produtos, *total_produtos); break;
-            case 3: buscarProduto(*produtos, *total_produtos); break;
-            case 4: alterarProduto(*produtos, *total_produtos); break;
-            case 5: excluirProduto(*produtos, total_produtos); break;
+            case 1: cadastrarProduto(produtos, total_produtos, capacidade_produtos); break;//repassa os tres ponteiros diretamente, pois o cadastro pode realocar o vetor, incremntar e dobrar
+            case 2: listarProdutos(*produtos, *total_produtos); break;//acessa o conteúdo dos ponteiros com *, passando apenas o endereço base do vetor e o valor inteiro do total, já que a listagem apenas lê e ordena os itens existentes
+            case 3: buscarProduto(*produtos, *total_produtos); break;//tambem passa os valores acessados, pois a busca realiza apenas consulta 
+            case 4: alterarProduto(*produtos, *total_produtos); break;//passa o ponteiro simples e o valor inteiro 
+            case 5: excluirProduto(*produtos, total_produtos); break;//passa ponteiro simples e o total 
             case 0: break;
         }
     } while (opcao != 0);
 }
-
-void menuEstoque(produto *produtos, int total_produtos) {
+//SUBMENUS DE ESTOQUE 
+void menuEstoque(produto *produtos, int total_produtos) {//recebe apenas um ponteiro simples para o vetor e o inteiro, n ha inclusao nem exclusao 
     int opcao;
     do {
         limpaTela();
@@ -888,9 +888,9 @@ void menuEstoque(produto *produtos, int total_produtos) {
         opcao = lerInteiro("Escolha uma opcao: ", 0, 3);
 
         switch (opcao) {
-            case 1: entradaEstoque(produtos, total_produtos); break;
-            case 2: baixaEstoque(produtos, total_produtos); break;
-            case 3: listarEstoqueBaixo(produtos, total_produtos); break;
+            case 1: entradaEstoque(produtos, total_produtos); break;//chama a funcao que soma novas unidades ao saldo de um produto e salva no arquivo
+            case 2: baixaEstoque(produtos, total_produtos); break;//funcao q registra retiradas manuais do estoque, bloqueando saldo negativo e alertando caso atinja o minimo 
+            case 3: listarEstoqueBaixo(produtos, total_produtos); break;//chama a funcao que exibe a tabela dos itens com estoque zerado ou abaixo do limite minimo 
             case 0: break;
         }
     } while (opcao != 0);
