@@ -521,7 +521,7 @@ void listarProdutos(produto *produtos, int total_produtos){//recebe ponteiro sim
 
     ordenarProdutos(produtos, total_produtos, criterio);//chama a funcao de ordenacao para organizar o vetor em memoria 
 
-    limpaTela();//limpa a telanovamente e imprime o cabecalho da tabela usando especificadores de largura fixa 
+    limpaTela();//limpa a tela novamente e imprime o cabecalho da tabela usando especificadores de largura fixa 
     printf("==================================================================================\n");
     printf("%-6s | %-24s | %-14s | %-9s | %-9s | %-7s\n",
            "COD", "NOME", "CATEGORIA", "CUSTO", "VENDA", "ESTOQUE");
@@ -560,69 +560,68 @@ void buscarProduto(produto *produtos, int total_produtos){//recebe o ponteiro pa
     desenhaBorda();
 
     int opcao = lerInteiro("Escolha o tipo de busca: ", 0, 2);
-    if (opcao == 0) return;
+    if (opcao == 0) return;//valida que seja um numero inteiro 
 
     if (opcao == 1) {
-        int codigo = lerInteiro("Digite o codigo do produto: ", 1, INT_MAX);
-        int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, codigo);
-
-        if (idx == -1) {
+        int codigo = lerInteiro("Digite o codigo do produto: ", 1, INT_MAX);//solicita um codigo valido 
+        int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, codigo);//chama a funcao auxiliar de busca linear,q devolve o indice do produto no vetor ou -1
+        //idx indica a posicao especifica 
+        if (idx == -1) {//se retornou -1, avisa  q n foi encontrado
             printf("\nProduto com codigo %d nao encontrado.\n", codigo);
         } else {
             printf("\nProduto encontrado:\n");
-            exibirDetalhesProduto(produtos[idx]);
+            exibirDetalhesProduto(produtos[idx]);//imprime a ficha completa do produto localizado 
         }
     } else {
-        char termo[TAM_NOME];
+        char termo[TAM_NOME];//declara um vetor de caracteres e le a palavra ou trecho digitado pelo usuario com validacao 
         lerTexto("Digite o nome (ou parte dele): ", termo, TAM_NOME);
 
         int encontrados = 0;
-        printf("\nResultados da busca por \"%s\":\n", termo);
+        printf("\nResultados da busca por \"%s\":\n", termo);//inicializa o contador de resultados e exibe cabecalho da listagem 
 
-        for (int i = 0; i < total_produtos; i++) {
-            if (contemTextoSemCase(produtos[i].nome, termo)) {
-                exibirDetalhesProduto(produtos[i]);
-                encontrados++;
+        for (int i = 0; i < total_produtos; i++) {//percorre todos os produtos do vetor e usa a funcao para verificcar se o termo aparece em qualquer posicao de produtos[i].nome
+            if (contemTextoSemCase(produtos[i].nome, termo)) {//
+                exibirDetalhesProduto(produtos[i]);//cada produto compativel tem seus detalhes
+                encontrados++;//incrementa
             }
         }
 
-        if (encontrados == 0) {
+        if (encontrados == 0){//ao final da varredura, informa se nenhum item correspondeu ao termo 
             printf("Nenhum produto encontrado com esse termo.\n");
         } else {
-            printf("Total encontrado: %d produto(s).\n", encontrados);
+            printf("Total encontrado: %d produto(s).\n", encontrados);//mostraa qtd total de produtos encontrados 
         }
     }
-
     pausar();
 }
-//funcao para alterar o cadastro do produto
-void alterarProduto(produto *produtos, int total_produtos) {
+//responsavel por localizar um produto pelo codigo e permitir a edicao interativa de seus campos cadastrais
+void alterarProduto(produto *produtos, int total_produtos){//declara a funcao recebendo o ponteiro para o vetor e o total de produtos cadastrados 
     limpaTela();
     desenhaBorda();
     printf("   ALTERAR CADASTRO DE PRODUTO\n");
     desenhaBorda();
 
-    if (total_produtos == 0) {
-        printf("Nenhum produto cadastrado no sistema.\n");
-        pausar();
+    if (total_produtos == 0) {//verifica se existem produtos cadastrados
+        printf("Nenhum produto cadastrado no sistema.\n");//senao houver, informa o usuario 
+        pausar();//pausa e encerra a funcao 
         return;
     }
+    
+    int codigo = lerInteiro("Digite o codigo do produto a alterar: ", 1, INT_MAX);//solicita o codigo numerico do item 
+    int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, codigo);//buscar sua posicao (idx) no vetor 
 
-    int codigo = lerInteiro("Digite o codigo do produto a alterar: ", 1, INT_MAX);
-    int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, codigo);
-
-    if (idx == -1) {
+    if (idx == -1) {//se o indice retornado for -1, avisa que o produto n existe,pausa e retorna ao menu anterior 
         printf("\nProduto com codigo %d nao encontrado.\n", codigo);
         pausar();
         return;
     }
 
-    int opcao;
-    do {
+    int opcao;//declara a variavel que armazena a esclha do campo a ser editado 
+    do {//a cada repeticao do laco, limpa a tela e reexibe a ficha atualizada do produto, permitindo conferir imediatamente apos as alteracoes feitas 
         limpaTela();
         printf("Dados atuais do produto:\n");
         exibirDetalhesProduto(produtos[idx]);
-
+        //exibe o menu de opcoes editaveis 
         printf("Qual campo deseja alterar?\n");
         printf("1. Nome\n");
         printf("2. Categoria\n");
@@ -631,168 +630,166 @@ void alterarProduto(produto *produtos, int total_produtos) {
         printf("5. Estoque minimo\n");
         printf("0. Concluir alteracoes\n");
         desenhaBorda();
-
+        //le a opcao digitada garantindo que esteja entre 0 e 5 
         opcao = lerInteiro("Escolha uma opcao: ", 0, 5);
 
         switch (opcao) {
             case 1:
-                lerTexto("Novo nome: ", produtos[idx].nome, TAM_NOME);
+                lerTexto("Novo nome: ", produtos[idx].nome, TAM_NOME);//para sobrescrever o nome atual com validacao de tamanho
                 printf("Nome atualizado!\n");
                 break;
             case 2:
-                lerTexto("Nova categoria: ", produtos[idx].categoria, TAM_CATEGORIA);
+                lerTexto("Nova categoria: ", produtos[idx].categoria, TAM_CATEGORIA);//para atualizar a categoria 
                 printf("Categoria atualizada!\n");
                 break;
             case 3:
-                produtos[idx].preco_custo = lerDecimal("Novo preco de custo (R$): ", 0.01, DBL_MAX);
+                produtos[idx].preco_custo = lerDecimal("Novo preco de custo (R$): ", 0.01, DBL_MAX);//le o novo valor, atribui e confirma 
                 printf("Preco de custo atualizado!\n");
                 break;
             case 4:
-                produtos[idx].preco_venda = lerDecimal("Novo preco de venda (R$): ", 0.01, DBL_MAX);
+                produtos[idx].preco_venda = lerDecimal("Novo preco de venda (R$): ", 0.01, DBL_MAX);//le o novo valor, atribuiu e confirma 
                 printf("Preco de venda atualizado!\n");
                 break;
             case 5:
-                produtos[idx].estoque_minimo = lerInteiro("Novo estoque minimo: ", 0, INT_MAX);
+                produtos[idx].estoque_minimo = lerInteiro("Novo estoque minimo: ", 0, INT_MAX);//le o novo limite inteiro, atribui e confirma 
                 printf("Estoque minimo atualizado!\n");
                 break;
-            case 0:
+            case 0://nao executa nenhuma alteracao, apenas sai 
                 break;
         }
     } while (opcao != 0);
 
-    salvarProdutos(produtos, total_produtos);     // <- LINHA NOVA
+    salvarProdutos(produtos, total_produtos); //assim que o usuario conclui as edicoes, grava imediatamente todas as modificaoes no arquivo 
     printf("\nAlteracoes finalizadas.\n");
     pausar();
 }
-
 //funcao para excluir produto 
-void excluirProduto(produto *produtos, int *total_produtos) {
+void excluirProduto(produto *produtos, int *total_produtos){//declara a funcao sem retorno, recebendo o ponteiro para o vetor produtos e o ponteiro *total_produtos (necessario para descrementar o controlador total na main
     limpaTela();
     desenhaBorda();
     printf("       EXCLUIR PRODUTO\n");
     desenhaBorda();
 
-    if (*total_produtos == 0) {
-        printf("Nenhum produto cadastrado no sistema.\n");
+    if (*total_produtos == 0) {//verifica se o cadastro esta vazio
+        printf("Nenhum produto cadastrado no sistema.\n"); //caso esteja, avisa 
         pausar();
         return;
     }
 
-    int codigo = lerInteiro("Digite o codigo do produto a excluir: ", 1, INT_MAX);
-    int idx = buscarIndiceProdutoPorCodigo(produtos, *total_produtos, codigo);
+    int codigo = lerInteiro("Digite o codigo do produto a excluir: ", 1, INT_MAX);//solicia o codigo numerico do item desejado 
+    int idx = buscarIndiceProdutoPorCodigo(produtos, *total_produtos, codigo);//localiza seu indice no vetor 
 
-    if (idx == -1) {
+    if (idx == -1){//se o indice retornado for -1, informa que o produto não existe, pausa e encerra a funcao 
         printf("\nProduto com codigo %d nao encontrado.\n", codigo);
         pausar();
         return;
     }
 
     printf("\nProduto localizado:\n");
-    exibirDetalhesProduto(produtos[idx]);
+    exibirDetalhesProduto(produtos[idx]);//mostra todos os dados do produto encontrado antes de apaga-lo para evitar exclusoes acidentais 
 
     int confirma = lerInteiro("Tem certeza que deseja excluir este produto? (1 - Sim / 2 - Nao): ", 1, 2);
-    if (confirma == 2) {
+    if (confirma == 2){//se o usuario digitar 2, cancela a operacao sem alterar o vetor nem o arquivo
         printf("\nExclusao cancelada.\n");
         pausar();
         return;
     }
 
     // Desloca todos os elementos posteriores uma posicao para a esquerda
-    for (int i = idx; i < (*total_produtos) - 1; i++) {
-        produtos[i] = produtos[i + 1];
+    for (int i = idx; i < (*total_produtos) - 1; i++){//percorre o vetor a partir da posicao idx do item removido ate o penultimo elemento 
+        produtos[i] = produtos[i + 1];//copiando cada elemento seguinte sobre a posicao atual i, sobrescrevendo o produto excluido e fechando o espaco vazio 
     }
-
-    (*total_produtos)--;
-    salvarProdutos(produtos, *total_produtos);    // <- LINHA NOVA
+    (*total_produtos)--;//reduz em 1 a qtd total de produtos ativos no sistema
+    salvarProdutos(produtos, *total_produtos);//persiste imediatamente a nova lista no arquivo
     printf("\nProduto excluido com sucesso!\n");
     pausar();
 }
 //funcao para registrar entrada de mercadoria no estoque 
-void entradaEstoque(produto *produtos, int total_produtos) {
+void entradaEstoque(produto *produtos, int total_produtos){//recebe o vetor para modificar a qtd em estoque do item e o total de produtos 
     limpaTela();
     desenhaBorda();
     printf("     ENTRADA DE ESTOQUE\n");
     desenhaBorda();
 
-    if (total_produtos == 0) {
-        printf("Nenhum produto cadastrado no sistema.\n");
+    if (total_produtos == 0){//verifica se existem produtos no cadastro
+        printf("Nenhum produto cadastrado no sistema.\n");//caso contrario, informa e encerra 
         pausar();
         return;
     }
 
-    int codigo = lerInteiro("Digite o codigo do produto: ", 1, INT_MAX);
+    int codigo = lerInteiro("Digite o codigo do produto: ", 1, INT_MAX);//solicita o codigo numerico do item e localiza sua posicao no vetor
     int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, codigo);
 
-    if (idx == -1) {
+    if (idx == -1) {//se o indice retornado for -1, avisa que o produto nao existe, pausa e retorna ao menu 
         printf("\nProduto com codigo %d nao encontrado.\n", codigo);
         pausar();
         return;
     }
 
-    printf("\nProduto: %s\n", produtos[idx].nome);
+    printf("\nProduto: %s\n", produtos[idx].nome);//exibe o nome e o saldo atual do produto localizado  para conferencia 
     printf("Estoque atual: %d unidades\n", produtos[idx].qtd_estoque);
     desenhaBorda();
 
-    // Evita estouro do tipo int e garante que maximo >= 1
-    int espaco_disponivel = INT_MAX - produtos[idx].qtd_estoque;
-    if (espaco_disponivel <= 0) {
+    //calcula quantas unidades ainda cabem na variavel inteira, antes de ultrapassaro valor 
+    int espaco_disponivel = INT_MAX - produtos[idx].qtd_estoque;//solicita o codigo numerico do item e localiza sua posicao 
+    if (espaco_disponivel <= 0){//se o estoque estiver no teto maximo, impede a operacao e evita que receba um limite que o inferior 
         printf("Erro: o estoque deste produto ja atingiu o limite maximo.\n");
         pausar();
         return;
     }
 
-    int qtd_entrada = lerInteiro("Quantidade a adicionar: ", 1, espaco_disponivel);
-    produtos[idx].qtd_estoque += qtd_entrada;
-    salvarProdutos(produtos, total_produtos);
+    int qtd_entrada = lerInteiro("Quantidade a adicionar: ", 1, espaco_disponivel);//le a qtd de entrada exigindo no minimo 1 unidade e no maximo o espaco disponivel 
+    produtos[idx].qtd_estoque += qtd_entrada;//soma a entrada ao saldo atual do produto em memoria 
+    salvarProdutos(produtos, total_produtos);//persiste imediamente o novo estoque no arquivo 
 
-    printf("\nEntrada registrada com sucesso!\n");
-    printf("Novo saldo em estoque: %d unidades\n", produtos[idx].qtd_estoque);
+    printf("\nEntrada registrada com sucesso!\n")
+    printf("Novo saldo em estoque: %d unidades\n", produtos[idx].qtd_estoque);//mostra o novo saldo atualizado 
     pausar();
 }
 //funcao para retirar mercadoria do estoque 
-void baixaEstoque(produto *produtos, int total_produtos) {
+void baixaEstoque(produto *produtos, int total_produtos){//recebe o vetor e o total de itens de itens cadastrados 
     limpaTela();
     desenhaBorda();
     printf("   BAIXA / RETIRADA DE ESTOQUE\n");
     desenhaBorda();
 
-    if (total_produtos == 0) {
+    if (total_produtos == 0){//verifica se existem produtos cadastrados, caso nao haja, avisa o  usuario 
         printf("Nenhum produto cadastrado no sistema.\n");
         pausar();
         return;
     }
 
-    int codigo = lerInteiro("Digite o codigo do produto: ", 1, INT_MAX);
+    int codigo = lerInteiro("Digite o codigo do produto: ", 1, INT_MAX);//solicita o codigo numerico do item e busca sua posicao 
     int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, codigo);
 
-    if (idx == -1) {
+    if (idx == -1) {//seo indice for -1, avisa que o produto nao existe, pausa e retorna ao menu anterior 
         printf("\nProduto com codigo %d nao encontrado.\n", codigo);
         pausar();
         return;
     }
 
-    printf("\nProduto: %s\n", produtos[idx].nome);
+    printf("\nProduto: %s\n", produtos[idx].nome);//exibe o nome eo saldo atual do produto localizado para conferencia 
     printf("Estoque atual: %d unidades\n", produtos[idx].qtd_estoque);
     desenhaBorda();
 
     // Se o estoque estiver zerado, bloqueia antes de chamar lerInteiro
-    if (produtos[idx].qtd_estoque == 0) {
+    if (produtos[idx].qtd_estoque == 0){//impede a retirada quando o saldo atual ja e 0 
         printf("Operacao cancelada: este produto esta com estoque zerado.\n");
         pausar();
         return;
     }
 
     // Passar qtd_estoque como maximo impede retirar mais do que ha disponivel
-    int qtd_baixa = lerInteiro("Quantidade a retirar: ", 1, produtos[idx].qtd_estoque);
-    produtos[idx].qtd_estoque -= qtd_baixa;
-    salvarProdutos(produtos, total_produtos);     
+    int qtd_baixa = lerInteiro("Quantidade a retirar: ", 1, produtos[idx].qtd_estoque);//le a qtd a ser retirada exigindo no minimo 1 e no maximo o saldo exato dsiponivel em estoque 
+    produtos[idx].qtd_estoque -= qtd_baixa;//subtrai a qtd retirada do saldo atual em memoria
+    salvarProdutos(produtos, total_produtos);//persiste imediatamente o novo estoque no arquivo      
 
     printf("\nBaixa registrada com sucesso!\n");
-    printf("Novo saldo em estoque: %d unidades\n", produtos[idx].qtd_estoque);
+    printf("Novo saldo em estoque: %d unidades\n", produtos[idx].qtd_estoque);//exibe o novo saldo 
 
     // Alerta imediato caso a retirada tenha deixado o produto em nivel critico
-    if (produtos[idx].qtd_estoque == 0) {
-        printf("ALERTA: O estoque deste produto agora esta ZERADO!\n");
+    if (produtos[idx].qtd_estoque == 0){//se a retirada zerou completamente o saldo do item 
+        printf("ALERTA: O estoque deste produto agora esta ZERADO!\n");//
     } else if (produtos[idx].qtd_estoque <= produtos[idx].estoque_minimo) {
         printf("ALERTA: Estoque abaixo ou igual ao minimo (%d unidades)!\n",
                produtos[idx].estoque_minimo);
