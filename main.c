@@ -247,10 +247,6 @@ int compararStringsSemCase(const char *s1, const char *s2) {//recebe dois pontei
 void garantirFimDeString(char texto[], int tamanho) {
     texto[tamanho - 1] = '\0'; // a ultima posicao sempre vira o terminador
 }
-// Garante que o texto termina em '\0' dentro do vetor (evita ler fora dele)
-void garantirFimDeString(char texto[], int tamanho) {
-    texto[tamanho - 1] = '\0'; // a ultima posicao sempre vira o terminador
-}
 //funcoes auxiliares de produtos 
 // Exibe os dados completos de um unico produto
 void exibirDetalhesProduto(produto p) {//declara a funcao sem retorno recebendo uma copia da struct produto chamada p 
@@ -742,7 +738,7 @@ void entradaEstoque(produto *produtos, int total_produtos){//recebe o vetor para
     produtos[idx].qtd_estoque += qtd_entrada;//soma a entrada ao saldo atual do produto em memoria 
     salvarProdutos(produtos, total_produtos);//persiste imediamente o novo estoque no arquivo 
 
-    printf("\nEntrada registrada com sucesso!\n")
+    printf("\nEntrada registrada com sucesso!\n");
     printf("Novo saldo em estoque: %d unidades\n", produtos[idx].qtd_estoque);//mostra o novo saldo atualizado 
     pausar();
 }
