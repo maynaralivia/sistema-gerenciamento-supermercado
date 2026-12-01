@@ -1699,24 +1699,24 @@ int montarRanking(venda *vendas, int total_vendas, item_ranking **ranking, int *
     for (int i = 0; i < total_vendas; i++) {
         if (vendas[i].status != VENDA_CONCLUIDA) continue; // cancelada nao conta
 
-        for (int j = 0; j < contarItensValidos(vendas[i]); j++) {
-            item_venda item = vendas[i].itens[j];
+        for (int j = 0; j < contarItensValidos(vendas[i]); j++) { // para cada item da venda
+            item_venda item = vendas[i].itens[j]; // copia o item atual
 
             int pos = -1; // procura o produto na lista
-            for (int k = 0; k < quantidade_lista; k++) {
-                if (lista[k].codigo == item.codigo_produto) {
-                    pos = k;
-                    break;
+            for (int k = 0; k < quantidade_lista; k++) { // procura o produto na lista
+                if (lista[k].codigo == item.codigo_produto) { // ja esta na lista?
+                    pos = k; // guarda a posicao
+                    break; // achou: para de procurar
                 }
             }
             if (pos == -1) { // primeira vez que aparece: cria a linha
-                pos = quantidade_lista;
-                lista[pos].codigo = item.codigo_produto;
-                snprintf(lista[pos].nome, TAM_NOME, "%s", item.nome);
-                lista[pos].quantidade = 0;
-                quantidade_lista++;
+                pos = quantidade_lista; // cria a linha no fim da lista
+                lista[pos].codigo = item.codigo_produto; // guarda o codigo
+                snprintf(lista[pos].nome, TAM_NOME, "%s", item.nome); // guarda o nome
+                lista[pos].quantidade = 0; // comeca com zero unidades
+                quantidade_lista++; // agora a lista tem uma linha a mais
             }
-            lista[pos].quantidade += item.quantidade;
+            lista[pos].quantidade += item.quantidade; // soma as unidades vendidas
         }
     }
 
