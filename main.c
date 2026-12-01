@@ -895,11 +895,9 @@ void menuEstoque(produto *produtos, int total_produtos) {//recebe apenas um pont
         }
     } while (opcao != 0);
 }
-//---------------------------------------
-// FUNCOES DE VENDAS
-//---------------------------------------
 
-//------- ARMAZENAMENTO DE VENDAS--------
+// FUNCOES DE VENDAS
+//ARMAZENAMENTO DE VENDAS
 //grava todas as vendas que estão na memoria no arquivo "vendas.txt", para que não se percam quando o pragrama fechar. 
 //escreve em um aquivo temporario e, se tudo certo troca o temporario pelo definitivo.
 int salvarVendas(const venda *vendas, int total_vendas) { //retorno: 1 se salvo, 0 se falhou.
@@ -1108,7 +1106,7 @@ void salvarNotaFiscal(const venda *v) {
     printf("Nota fiscal salva em \"%s\".\n", nome_arquivo);
 }
 
-/* ---------- REGISTRAR VENDA ----------
+/* REGISTRAR VENDA
 1.monta o carinho (produto + quantidade, quantas vezes quiser); 2.pergunta o desconto e calcula o total; 
 3.pergunta o valor pago e calcula troco; 4.pede confirmação; 5.confere estoque de novo; 6.da baixa no estoque,
 guarda venda, salva arquivos e imprime nota*/
