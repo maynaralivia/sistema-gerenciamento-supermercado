@@ -896,32 +896,36 @@ void menuEstoque(produto *produtos, int total_produtos) {//recebe apenas um pont
     } while (opcao != 0);
 }
 // FUNCOES DE VENDAS
+
 // ARMAZENAMENTO DE VENDAS
-// Formato de vendas.txt: 1a linha = total; depois, para cada venda:
-// "codigo data itens status" / "desconto total pago troco" /
-// e para cada item: "codigo quantidade preco_unit preco_custo" / nome / categoria
-
-
-int salvarVendas(const venda *vendas, int total_vendas) {
-    FILE *f = fopen(ARQ_TEMP, "w");
-    if (f == NULL) {
-        printf("Aviso: nao foi possivel salvar as vendas.\n");
-        return 0;
+//grava todas as vendas que estão na memoria no arquivo "vendas.txt", para que não se percam quando o pragrama fechar. 
+//escreve em um aquivo temporario e, se tudo certo troca o temporario pelo definitivo.
+int salvarVendas(const venda *vendas, int total_vendas) { //retorno: 1 se salvo, 0 se falhou.
+    FILE *f = fopen(ARQ_TEMP, "w"); //abre o arquivo temporario para escrita (apaga o conteudo antigo dele)
+    if (f == NULL) {                //fopen devolve null quando nao consegue abrir
+        printf("Aviso: nao foi possivel salvar as vendas.\n"); 
+        return 0;                   //avisa e sai informando falha
     }
 
-    fprintf(f, "%d\n", total_vendas);
-    for (int i = 0; i < total_vendas; i++) {
-        const venda *v = &vendas[i];
+    fprintf(f, "%d\n", total_vendas);         //1a linha do arquivo: quantas vendas existem
+    for (int i = 0; i < total_vendas; i++) {  //repete para cada venda do vetor
+        const venda *v = &vendas[i];          //v aponta para venda i 
+        //linha 1 da venda: codigo, data (time_t convertido para long long), quantidade de itens e status
         fprintf(f, "%d %lld %d %d\n", v->codigo, (long long)v->data, v->contador_itens, v->status);
+        //linha 2 da venda: quatro valores decimais com 6 casas para não perder precisão
         fprintf(f, "%.6f %.6f %.6f %.6f\n", v->desconto, v->valor_total, v->valor_pago, v->troco);
-        for (int j = 0; j < v->contador_itens; j++) {
-            const item_venda *it = &v->itens[j];
+        
+        for (int j = 0; j < v->contador_itens; j++) {  //so os itens realmente usados (não as 100 posições)
+            const item_venda *it = &v->itens[j];       //it aponta para o item j dessa venda
+            //cada item ocupa 3 linhas: numeros / nome / categoria
             fprintf(f, "%d %d %.6f %.6f\n%s\n%s\n",
                     it->codigo_produto, it->quantidade, it->preco_unitario, it->preco_custo,
                     it->nome, it->categoria);
         }
     }
-
+    
+    //fclose descarrega o que faltava gravar e devolve diferente de 0 se deu erro.
+    //so se fechou bem, substituirArquivo troca o temporario pelo vendas.txt definitivo.
     if (fclose(f) != 0 || !substituirArquivo(ARQ_TEMP, ARQ_VENDAS)) {
         printf("Aviso: falha ao gravar o arquivo de vendas.\n");
         return 0;
@@ -929,101 +933,112 @@ int salvarVendas(const venda *vendas, int total_vendas) {
     return 1;
 }
 
-// Le uma venda (com seus itens) do arquivo. Devolve 1 se leu completa, 0 se faltou algo.
-int lerVendaDoArquivo(FILE *f, venda *v) {
-    char linha[256];
-    long long data;
-    memset(v, 0, sizeof(venda));
-
+//faz o caminho inverso do salvarVendas: le do arquivo as linhas de uma venda e preenche uma struct venda na memoria
+//return: 1 se leu venda completa, 0 se faltou algo ou formato errado
+int lerVendaDoArquivo(FILE *f, venda *v) { //f: arquivo ja aberto para leitura. v: endereço da venda que sera preenchida
+    char linha[256];               //guarda cada linha lida do arquivo, como texto
+    long long data;                //auxiliar: sscanf le long long, mas o campo v->data e time_t;
+    memset(v, 0, sizeof(venda));   //zera a struct inteira para não sobrar lixo de memoria
+    
+    //le a linha 1 da venda e separa 4 numeros. se nao conseguiu ler extamente 4, o arquivo esta errado.
     if (!lerLinhaArquivo(f, linha, sizeof(linha)) ||
         sscanf(linha, "%d %lld %d %d", &v->codigo, &data, &v->contador_itens, &v->status) != 4) return 0;
-    v->data = (time_t)data;
+    v->data = (time_t)data;  //converte o numero lido para time_t
+    
+    //proteção: um contador absurdo faria o laço dos intes estourar o vetor itens[MAX_ITENS]
     if (v->contador_itens < 0 || v->contador_itens > MAX_ITENS) return 0;
 
+    //le a linha 2 da venda: quatro decimais
     if (!lerLinhaArquivo(f, linha, sizeof(linha)) ||
         sscanf(linha, "%lf %lf %lf %lf", &v->desconto, &v->valor_total,
                &v->valor_pago, &v->troco) != 4) return 0;
 
-    for (int i = 0; i < v->contador_itens; i++) {
-        item_venda *it = &v->itens[i];
+    for (int i = 0; i < v->contador_itens; i++) {  //repete para cada item da venda
+        item_venda *it = &v->itens[i];             //it aponta para posição i do vetor de itens
+        //linha numerica do item: codigo, quatidades, preco unitario preco custo
         if (!lerLinhaArquivo(f, linha, sizeof(linha)) ||
             sscanf(linha, "%d %d %lf %lf", &it->codigo_produto, &it->quantidade,
                    &it->preco_unitario, &it->preco_custo) != 4) return 0;
-        if (!lerLinhaArquivo(f, linha, sizeof(linha))) return 0;
-        snprintf(it->nome, TAM_NOME, "%s", linha);
-        if (!lerLinhaArquivo(f, linha, sizeof(linha))) return 0;
+        if (!lerLinhaArquivo(f, linha, sizeof(linha))) return 0; //linha do nome
+        snprintf(it->nome, TAM_NOME, "%s", linha);               //copia cortado se passar do tamanho
+        if (!lerLinhaArquivo(f, linha, sizeof(linha))) return 0; //linha categoria
         snprintf(it->categoria, TAM_CATEGORIA, "%s", linha);
     }
-    return 1;
+    return 1;  //leu a venda inteira sem problemas
 }
 
-// Carrega as vendas ao iniciar. Se o arquivo nao existe (primeira execucao), comeca vazio.
+/*chamada uma vez, ao iniciar o programa. abre vendas.txt e usa lerVendaDoArquivo em repetição para trazer todas
+as vendas para a memoria. tambem decide o que fazer se o arquivo estiver com problema
+return: 1 se tudo certo, 0 se houve problema*/ 
 int carregarVendas(venda **vendas, int *total_vendas, int *capacidade_vendas) {
-    FILE *f = fopen(ARQ_VENDAS, "r");
-    if (f == NULL) {
-        return 1;
+    FILE *f = fopen(ARQ_VENDAS, "r");  //abre para leitura 
+    if (f == NULL) {                   //arquivo não existe = primeira execução
+        return 1;                      //não é erro começa com 0 vendas
     }
 
-    char linha[256];
-    int qtd;
+    char linha[256];                   //guarda a linha lida
+    int qtd;                           //quantidade de vendas que o arquivo diz ter
+    //a 1a linha do arquivo e a quantidade de vendas; confere se é um numero invalido
     if (!lerLinhaArquivo(f, linha, sizeof(linha)) || sscanf(linha, "%d", &qtd) != 1 || qtd < 0) {
         printf("Aviso: arquivo de vendas invalido. Iniciando sem vendas.\n");
-        fclose(f);
-        preservarArquivoCorrompido(ARQ_VENDAS); // PARTE 3
+        fclose(f);                               //fecha antes de renomear
+        preservarArquivoCorrompido(ARQ_VENDAS);  //renomeia para .corrompido, para o proximo salvamento não apagar o original
         return 0;
     }
-
+    
+    //o vetor começou com espaço para CAPACIDADE_INICIAL vendas; se o arquivo tem mais, aumenta
     if (qtd > *capacidade_vendas) {
-        venda *temp = realloc(*vendas, qtd * sizeof(venda));
+        venda *temp = realloc(*vendas, qtd * sizeof(venda));  //usa temp para não perder o vetor se o realloc falhar
         if (temp == NULL) {
             printf("Erro: memoria insuficiente para carregar as vendas.\n");
             fclose(f);
             return 0;
         }
-        *vendas = temp;
-        *capacidade_vendas = qtd;
+        *vendas = temp;              //atualiza o ponteiro original com o novo endereço
+        *capacidade_vendas = qtd;    //atualiza a capacidade
     }
 
-    int lidas = 0;
+    int lidas = 0; //quantas vendas foram lidas com sucesso ate agora
+    //le uma venda por vez ate completar qtd ou ate alguma falhar
     while (lidas < qtd && lerVendaDoArquivo(f, &(*vendas)[lidas])) {
         lidas++;
     }
-    fclose(f);
+    fclose(f); //terminou de ler: fecha o arquivo
 
-       if (lidas != qtd) {
+       if (lidas != qtd) { //leu menos que o arquivo prometia: esta imcompleto
         printf("Aviso: arquivo de vendas incompleto (%d de %d lidas).\n", lidas, qtd);
-        preservarArquivoCorrompido(ARQ_VENDAS); // PARTE 3
-        *total_vendas = 0;
+        preservarArquivoCorrompido(ARQ_VENDAS); 
+        *total_vendas = 0; //não usa dados quebrados
         return 0;
     }
-    if (!validarVendasCarregadas(*vendas, qtd)) { // PARTE 3
+    if (!validarVendasCarregadas(*vendas, qtd)) { //confere status, desconto, codigos repetidos etc
         printf("Aviso: arquivo de vendas com dados invalidos.\n");
         preservarArquivoCorrompido(ARQ_VENDAS);
         *total_vendas = 0;
         return 0;
     }
-    *total_vendas = qtd;
+    *total_vendas = qtd; //tudo certo: libera as vendas para o sistema usar
     return 1;
 }
-// Gera o codigo da proxima venda, maior codigo de venda existente + 1 (continua correto depois de carregar de arquivo)
+//descobre qual codigo dar para a proxima venda: o maior codigo existente + 1
 int proximoCodigoVenda(venda *vendas, int total_vendas) {
-    int maior = 0;
-    for (int i = 0; i < total_vendas; i++) {
-        if (vendas[i].codigo > maior) {
-            maior = vendas[i].codigo;
+    int maior = 0; //começa em 0: se não ha vendas, o proximo sera 1
+    for (int i = 0; i < total_vendas; i++) { //percorre todas as vendas
+        if (vendas[i].codigo > maior) { //achou um codigo maior que o maior ate agora?
+            maior = vendas[i].codigo; //guarda como novo maior
         }
     }
-    return maior + 1;
+    return maior + 1; //proximo codigo livre
 }
 
-// Retorna o indice da venda no vetor ou -1 se nao encontrar
-int buscarIndiceVendaPorCodigo(venda *vendas, int total_vendas, int codigo) {
-    for (int i = 0; i < total_vendas; i++) {
-        if (vendas[i].codigo == codigo) {
-            return i;
+// procura uma venda pelo codigo e devolve a posição dela no vetor. se não achar, devolve -1
+int buscarIndiceVendaPorCodigo(venda *vendas, int total_vendas, int codigo) { 
+    for (int i = 0; i < total_vendas; i++) { //olha uma por uma
+        if (vendas[i].codigo == codigo) { //codigo bate?
+            return i; // devolve a posição e encerra a função
         }
     }
-    return -1;
+    return -1; // percorreu tudo e não achou nada
 }
 
 // Arredonda para 2 casas decimais (evita erros de ponto flutuante no troco)
@@ -1033,22 +1048,21 @@ double arredondarCentavos(double valor) {
 
 // Soma quantidade * preco de todos os itens (antes do desconto)
 double calcularSubtotal(const venda *v) {
-    double subtotal = 0.0;
-    for (int i = 0; i < v->contador_itens; i++) {
+    double subtotal = 0.0; //acumulador, começa zerado
+    for (int i = 0; i < v->contador_itens; i++) { // para cada item da venda
         subtotal += v->itens[i].quantidade * v->itens[i].preco_unitario;
     }
-    return subtotal;
+    return subtotal; //total bruto
 }
-
 // Imprime a nota fiscal em qualquer saida (stdout ou arquivo)
 void imprimirNotaFiscal(FILE *saida, const venda *v) {
-    char data[TAM_DATA];
-    char hora[6];
-    formatarData(v->data, data);
-    struct tm *info = localtime(&v->data);
-    strftime(hora, sizeof(hora), "%H:%M", info);
+    char data[TAM_DATA]; //texto "DD/MM/AAAA"
+    char hora[6]; //texto "HH:MM" (5 caracteres + '\0')
+    formatarData(v->data, data); //convete time_t para "DD/MM/AAAA"
+    struct tm *info = localtime(&v->data); //separa p time_t em dia, mes, hora, minuto...
+    strftime(hora, sizeof(hora), "%H:%M", info); //monta o texto da hora
 
-    double subtotal = calcularSubtotal(v);
+    double subtotal = calcularSubtotal(v); //total bruto, antes do desconto
 
     fprintf(saida, "==================================================================\n");
     fprintf(saida, "                    NOTA FISCAL SIMPLIFICADA\n");
@@ -1059,7 +1073,7 @@ void imprimirNotaFiscal(FILE *saida, const venda *v) {
     fprintf(saida, "%-5s | %-24s | %5s | %10s | %10s\n", "COD", "PRODUTO", "QTD", "UNIT (R$)", "TOTAL (R$)");
     fprintf(saida, "==================================================================\n");
 
-    for (int i = 0; i < v->contador_itens; i++) {
+    for (int i = 0; i < v->contador_itens; i++) { //uma linha da tabela por intem
         const item_venda *it = &v->itens[i];
         fprintf(saida, "%-5d | %-24.24s | %5d | %10.2f | %10.2f\n",
                 it->codigo_produto, it->nome, it->quantidade,
@@ -1075,22 +1089,27 @@ void imprimirNotaFiscal(FILE *saida, const venda *v) {
     fprintf(saida, "==================================================================\n");
 }
 
-// Salva a nota em nota_venda_<codigo>.txt
+/* grava a nota fiscal de uma venda num arquivo proprio, chamado nota_venda_<codigo>.txt,
+reaproveita imprimirNotaFiscal, passando o arquivo no lugar da tela*/
 void salvarNotaFiscal(const venda *v) {
-    char nome_arquivo[64];
+    char nome_arquivo[64]; //guarda o nome montado
+    // snprintf monta um texto; aqui, "nota_venda_" + codigo + ".txt"
     snprintf(nome_arquivo, sizeof(nome_arquivo), "nota_venda_%d.txt", v->codigo);
 
-    FILE *f = fopen(nome_arquivo, "w");
-    if (f == NULL) {
+    FILE *f = fopen(nome_arquivo, "w"); //abre (ou cria) o arquivo para escrita 
+    if (f == NULL) { //não consegui abrir 
         printf("Aviso: nao foi possivel salvar a nota fiscal em arquivo.\n");
         return;
     }
-    imprimirNotaFiscal(f, v);
-    fclose(f);
+    imprimirNotaFiscal(f, v); //escreve a nota no arquivo em vez de na tela
+    fclose(f); //fecha arquivo
     printf("Nota fiscal salva em \"%s\".\n", nome_arquivo);
 }
 
-// ---------- REGISTRAR VENDA ----------
+/* ---------- REGISTRAR VENDA ----------
+1.monta o carinho (produto + quantidade, quantas vezes quiser); 2.pergunta o desconto e calcula o total; 
+3.pergunta o valor pago e calcula troco; 4.pede confirmação; 5.confere estoque de novo; 6.da baixa no estoque,
+guarda venda, salva arquivos e imprime nota*/
 void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
                     produto *produtos, int total_produtos) {
     limpaTela();
@@ -1098,7 +1117,7 @@ void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
     printf("       REGISTRAR VENDA\n");
     desenhaBorda();
 
-    if (total_produtos == 0) {
+    if (total_produtos == 0) {  // sem produto não ha o que vender
         printf("Nenhum produto cadastrado no sistema.\n");
         pausar();
         return;
@@ -1107,72 +1126,78 @@ void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
     // Garante espaco no vetor de vendas (dobra a capacidade se estiver cheio)
     if (*total_vendas == *capacidade_vendas) {
         int nova_capacidade = (*capacidade_vendas) * 2;
-        venda *temp = realloc(*vendas, nova_capacidade * sizeof(venda));
+        venda *temp = realloc(*vendas, nova_capacidade * sizeof(venda)); // temp protege contra falha do realloc
         if (temp == NULL) {
             printf("Erro: memoria insuficiente para registrar novas vendas.\n");
             pausar();
             return;
         }
-        *vendas = temp;
+        *vendas = temp; //atualiza o ponteiro original
         *capacidade_vendas = nova_capacidade;
     }
 
-    venda nova;
-    memset(&nova, 0, sizeof(venda));
-    nova.codigo = proximoCodigoVenda(*vendas, *total_vendas);
-    nova.contador_itens = 0;
+    venda nova; //venda temporaria, ainda nao esta no historico
+    memset(&nova, 0, sizeof(venda)); // zera todos os campos 
+    nova.codigo = proximoCodigoVenda(*vendas, *total_vendas); //define o codigo desta venda
+    nova.contador_itens = 0; //carrinho comeca vazio
 
     printf("Venda no %d\n", nova.codigo);
 
     // 1. Monta o carrinho (o estoque so e alterado na confirmacao)
-    while (1) {
+    while (1) { //repete ate o operadordigitar 0
         int codigo = lerInteiro("\nCodigo do produto (0 para finalizar itens): ", 0, INT_MAX);
-        if (codigo == 0) {
-            break;
+        if (codigo == 0) { // 0 = terminou de adicionar itens
+            break; // sai do while
         }
 
         int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, codigo);
-        if (idx == -1) {
+        if (idx == -1) { //codigo inexistente
             printf("Produto com codigo %d nao encontrado.\n", codigo);
-            continue;
+            continue; //volta ao inicio do while
         }
 
-        // Verifica se o produto ja esta no carrinho
-        int pos_item = -1;
+        // Verifica se o produto ja esta no carrinho (para somar em vez de duplicar)
+        int pos_item = -1;  // -1 = ainda não esta no carrinho
         for (int i = 0; i < nova.contador_itens; i++) {
             if (nova.itens[i].codigo_produto == codigo) {
-                pos_item = i;
+                pos_item = i; //guarda a posição em que ele ja esta
                 break;
             }
         }
 
+        //quando ja foi colocado no carrinho deste produto (0 se ainda não esta)
         int no_carrinho = (pos_item == -1) ? 0 : nova.itens[pos_item].quantidade;
+        //disponivel = estoque real - o que ja esta reservado no carrinho
         int disponivel = produtos[idx].qtd_estoque - no_carrinho;
 
         printf("Produto: %s | Preco: R$ %.2f | Disponivel: %d\n",
                produtos[idx].nome, produtos[idx].preco_venda, disponivel);
 
-        if (disponivel <= 0) {
+        if (disponivel <= 0) { //nao ha mais unidades para este produto
             printf("Sem estoque disponivel para este produto.\n");
             continue;
         }
+        //produto novo no carrinho ja lotado (100 itens diferentes)
         if (pos_item == -1 && nova.contador_itens >= MAX_ITENS) {
             printf("Limite de %d itens diferentes por venda atingido.\n", MAX_ITENS);
             continue;
         }
 
+        // o maximo aceito e "disponivel": impede vender mais do que existe
         int qtd = lerInteiro("Quantidade: ", 1, disponivel);
 
-        if (pos_item == -1) {
-            pos_item = nova.contador_itens;
-            nova.contador_itens++;
+        if (pos_item == -1) {  //produto novo: cria uma linha no carrinho
+            pos_item = nova.contador_itens; // a nova linha vai na primeira posição livre
+            nova.contador_itens++; // agora o carrinho tem um item a mais
             nova.itens[pos_item].codigo_produto = codigo;
             nova.itens[pos_item].quantidade = qtd;
+            //copia os preços e textos do produto: o historico fica escreverRelatorioFaturamento
+            //mesmo que o produto muede de preço ou seja excluido depois
             nova.itens[pos_item].preco_unitario = produtos[idx].preco_venda;
             nova.itens[pos_item].preco_custo = produtos[idx].preco_custo;
             snprintf(nova.itens[pos_item].nome, TAM_NOME, "%s", produtos[idx].nome);
             snprintf(nova.itens[pos_item].categoria, TAM_CATEGORIA, "%s", produtos[idx].categoria);
-        } else {
+        } else { //produto ja estava: so soma quantidade
             nova.itens[pos_item].quantidade += qtd;
         }
 
@@ -1180,20 +1205,21 @@ void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
                qtd * produtos[idx].preco_venda);
     }
 
-    if (nova.contador_itens == 0) {
+    if (nova.contador_itens == 0) { //saiu sem adicionar nada
         printf("\nNenhum item informado. Venda descartada.\n");
         pausar();
         return;
     }
 
     // 2. Desconto e total
-    double subtotal = calcularSubtotal(&nova);
+    double subtotal = calcularSubtotal(&nova); //total bruto
     printf("\nSubtotal: R$ %.2f\n", subtotal);
     nova.desconto = lerDecimal("Desconto em % (0 a 100): ", 0.0, 100.0);
     nova.valor_total = arredondarCentavos(subtotal * (1.0 - nova.desconto / 100.0));
     printf("TOTAL A PAGAR: R$ %.2f\n", nova.valor_total);
 
     // 3. Pagamento e troco
+    //o minimo aceito e o proprio total: não deixa pagar a menos
     nova.valor_pago = lerDecimal("Valor pago pelo cliente (R$): ", nova.valor_total, LIMITE_VALOR_PAGO);
     nova.troco = arredondarCentavos(nova.valor_pago - nova.valor_total);
     printf("Troco: R$ %.2f\n", nova.troco);
@@ -1203,10 +1229,10 @@ void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
     if (confirma == 2) {
         printf("\nVenda descartada. O estoque nao foi alterado.\n");
         pausar();
-        return;
+        return; // "nova" some, nada foi gravado
     }
 
-    // 5. Verificacao final da disponibilidade de TODOS os itens antes de dar baixa
+    // 5. Ultima verificação do estoque, antes de mexer em qualquer coisa
     for (int i = 0; i < nova.contador_itens; i++) {
         int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, nova.itens[i].codigo_produto);
         if (idx == -1 || produtos[idx].qtd_estoque < nova.itens[i].quantidade) {
@@ -1217,24 +1243,26 @@ void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
     }
 
     // 6. Da baixa no estoque, finaliza e guarda no historico
+    
+    //6a. da baixa no estoque de cada item
     for (int i = 0; i < nova.contador_itens; i++) {
         int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, nova.itens[i].codigo_produto);
         produtos[idx].qtd_estoque -= nova.itens[i].quantidade;
     }
 
-    nova.data = time(NULL);
-    nova.status = VENDA_CONCLUIDA;
+    nova.data = time(NULL); //data e hora de agora
+    nova.status = VENDA_CONCLUIDA; //marca como concluida
 
-    (*vendas)[*total_vendas] = nova;
-    (*total_vendas)++;
-    salvarVendas(*vendas, *total_vendas);         
-    salvarProdutos(produtos, total_produtos);     
+    (*vendas)[*total_vendas] = nova; //copia a venda para a proxima posiçõa livre do historico
+    (*total_vendas)++; //agora existe uma venda a mais 
+    salvarVendas(*vendas, *total_vendas); //grava o historico no arquivo
+    salvarProdutos(produtos, total_produtos); //grava o estoque atualizado
 
     printf("\nVenda registrada com sucesso!\n\n");
-    imprimirNotaFiscal(stdout, &nova);
-    salvarNotaFiscal(&nova);
+    imprimirNotaFiscal(stdout, &nova); //mostra a nota na tela 
+    salvarNotaFiscal(&nova); // e grava a nota em arquivo
 
-    // Alertas de estoque dos produtos vendidos
+    // Alertas para os produtos que acabaram de ser vendidos 
     for (int i = 0; i < nova.contador_itens; i++) {
         int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, nova.itens[i].codigo_produto);
         if (produtos[idx].qtd_estoque == 0) {
@@ -1248,7 +1276,7 @@ void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
     pausar();
 }
 
-// ---------- HISTORICO ----------
+// imprime o titulo das colunas da tabela de vendas. exite separada porque é usada em dois lugares (listarVendas e consultarVenda por data)
 void imprimirCabecalhoVendas() {
     printf("=======================================================================\n");
     printf("%-6s | %-16s | %-6s | %-9s | %-12s | %-10s\n",
@@ -1256,72 +1284,82 @@ void imprimirCabecalhoVendas() {
     printf("=======================================================================\n");
 }
 
+//imprime uma linha da tabela de vendas (resumo de uma venda). usada em listarVendas e consultarVenda por data.
 void imprimirLinhaVenda(const venda *v) {
-    char data[TAM_DATA];
-    char hora[6];
-    formatarData(v->data, data);
-    struct tm *info = localtime(&v->data);
-    strftime(hora, sizeof(hora), "%H:%M", info);
+    char data[TAM_DATA]; // "DD/MM/AAAA"
+    char hora[6]; //"HH:MM"
+    formatarData(v->data, data);// preenche a data
+    struct tm *info = localtime(&v->data); //separa o time_t em campos
+    strftime(hora, sizeof(hora), "%H:%M", info); // preenche a hora
 
-    char data_hora[20];
+    char data_hora[20]; // vai juntar data + hora
     snprintf(data_hora, sizeof(data_hora), "%s %s", data, hora);
 
+    // %8.2f%% imprime o desconto com 2 casas seguido do simbolo %
     printf("%-6d | %-16s | %-6d | %8.2f%% | %12.2f | %-10s\n",
            v->codigo, data_hora, v->contador_itens, v->desconto, v->valor_total,
            v->status == VENDA_CONCLUIDA ? "CONCLUIDA" : "CANCELADA");
 }
 
+//mostra o historico completo de vendas: uma linha por vez, concluidas e canceladas
 void listarVendas(venda *vendas, int total_vendas) {
     limpaTela();
     desenhaBorda();
     printf("     HISTORICO DE VENDAS\n");
     desenhaBorda();
 
-    if (total_vendas == 0) {
+    if (total_vendas == 0) { // historico vazio
         printf("Nenhuma venda registrada.\n");
         pausar();
         return;
     }
 
-    imprimirCabecalhoVendas();
-    for (int i = 0; i < total_vendas; i++) {
-        imprimirLinhaVenda(&vendas[i]);
+    imprimirCabecalhoVendas(); //titulo das colunas
+    for (int i = 0; i < total_vendas; i++) { //uma linha para cada venda
+        imprimirLinhaVenda(&vendas[i]); // &vendas[i] = endereço da venda i
     }
     printf("=======================================================================\n");
     printf("Total de vendas: %d\n", total_vendas);
     pausar();
 }
 
+//devolve quantos dias tem um mes, considerando ano bissexto em fevereiro
 int diasNoMes(int mes, int ano) {
     int dias[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
     int bissexto = (ano % 4 == 0 && ano % 100 != 0) || (ano % 400 == 0);
     if (mes == 2 && bissexto) {
         return 29;
     }
-    return dias[mes - 1];
+    return dias[mes - 1];  //mes-1 porque o vetor começa em 0
 }
 
 // Le uma data DD/MM/AAAA valida e devolve normalizada em destino (tamanho TAM_DATA).
 // Retorna 1 se leu, 0 se a entrada acabou.
 int lerData(const char *mensagem, char destino[]) {
-    char texto[TAM_NOME];
-    int d, m, a;
-    char extra;
+    char texto[TAM_NOME]; //texto digitado pelo usuario 
+    int d, m, a; //dia, mes e ano extraidos do texto
+    char extra; //detecta lixo digitado depois da data 
 
-    while (1) {
-        if (!lerTexto(mensagem, texto, TAM_NOME)) {
+    while (1) { //repete ate dar certo (o return sai do laço)
+        if (!lerTexto(mensagem, texto, TAM_NOME)) {  //entrada encerrada (fim de arquivo)
             return 0;
         }
+        //sscanf tenta ler "numero/numero/numero" e, opcionalmente, um caractere extra
+        //se devolver exatamente 3, so os 3 numeros foram lido (nada sobrando depois)
+        //depois confere se ano, mes e dia estao em faixas possiveis
         if (sscanf(texto, "%d/%d/%d %c", &d, &m, &a, &extra) == 3 &&
             a >= 1900 && a <= 9999 && m >= 1 && m <= 12 &&
             d >= 1 && d <= diasNoMes(m, a)) {
+            // %02d completa com zero a esquerda: 5 vira "05"
             snprintf(destino, TAM_DATA, "%02d/%02d/%04d", d, m, a);
             return 1;
         }
         printf("Erro: data invalida. Use o formato DD/MM/AAAA.\n");
     }
 }
-
+/*permite buscar vendas de dois jeitos
+-por codigo: mostra a nota fiscal completa daquela venda
+-por data: lista (em tabela) todas as vendas daquele dia*/
 void consultarVenda(venda *vendas, int total_vendas) {
     limpaTela();
     desenhaBorda();
@@ -1340,33 +1378,33 @@ void consultarVenda(venda *vendas, int total_vendas) {
     desenhaBorda();
 
     int opcao = lerInteiro("Escolha o tipo de consulta: ", 0, 2);
-    if (opcao == 0) return;
+    if (opcao == 0) return; //voltar ao menu
 
-    if (opcao == 1) {
+    if (opcao == 1) {  //consulta por codigo 
         int codigo = lerInteiro("Digite o codigo da venda: ", 1, INT_MAX);
         int idx = buscarIndiceVendaPorCodigo(vendas, total_vendas, codigo);
 
-        if (idx == -1) {
+        if (idx == -1) {  //não achou
             printf("\nVenda %d nao encontrada.\n", codigo);
         } else {
             printf("\n");
-            imprimirNotaFiscal(stdout, &vendas[idx]);
+            imprimirNotaFiscal(stdout, &vendas[idx]);  //mostra a nota completa na tela
         }
-    } else {
-        char data_busca[TAM_DATA];
+    } else {  //consulta por data
+        char data_busca[TAM_DATA]; //data que o usuario digitou
         if (!lerData("Digite a data (DD/MM/AAAA): ", data_busca)) {
-            return;
+            return; // entrada encerrada
         }
 
-        int encontradas = 0;
-        char data_venda[TAM_DATA];
+        int encontradas = 0; //conta quantas vendas batem
+        char data_venda[TAM_DATA]; //data de cada venda, como texto
 
         printf("\nVendas do dia %s:\n", data_busca);
         for (int i = 0; i < total_vendas; i++) {
-            formatarData(vendas[i].data, data_venda);
-            if (strcmp(data_venda, data_busca) == 0) {
+            formatarData(vendas[i].data, data_venda); //converte a data da venda para texto
+            if (strcmp(data_venda, data_busca) == 0) { //strcmp devolve 0 quando os textos são iguais
                 if (encontradas == 0) {
-                    imprimirCabecalhoVendas();
+                    imprimirCabecalhoVendas(); // imprime o titulo so antes da primeira venda achada
                 }
                 imprimirLinhaVenda(&vendas[i]);
                 encontradas++;
@@ -1385,7 +1423,8 @@ void consultarVenda(venda *vendas, int total_vendas) {
     pausar();
 }
 
-//funcao para cancelar venda
+//cancela uma venda ja concluida e devolve os itens ao estoque
+//a venda não é apagada: só muda o status para cancelada, e continua no historico (imortante para controle e relatorios)
 void cancelarVenda(venda *vendas, int total_vendas, produto *produtos, int total_produtos) {
     limpaTela();
     desenhaBorda();
@@ -1401,20 +1440,20 @@ void cancelarVenda(venda *vendas, int total_vendas, produto *produtos, int total
     int codigo = lerInteiro("Digite o codigo da venda a cancelar: ", 1, INT_MAX);
     int idx = buscarIndiceVendaPorCodigo(vendas, total_vendas, codigo);
 
-    if (idx == -1) {
+    if (idx == -1) {  //venda não existe
         printf("\nVenda %d nao encontrada.\n", codigo);
         pausar();
         return;
     }
 
-    if (vendas[idx].status == VENDA_CANCELADA) {
+    if (vendas[idx].status == VENDA_CANCELADA) {  //evita devolver ao estoque duas vezes
         printf("\nEsta venda ja foi cancelada anteriormente.\n");
         pausar();
         return;
     }
 
     printf("\n");
-    imprimirNotaFiscal(stdout, &vendas[idx]);
+    imprimirNotaFiscal(stdout, &vendas[idx]); //mostra a venda para o operador conferir
 
     int confirma = lerInteiro("Tem certeza que deseja cancelar esta venda? (1 - Sim / 2 - Nao): ", 1, 2);
     if (confirma == 2) {
@@ -1425,32 +1464,36 @@ void cancelarVenda(venda *vendas, int total_vendas, produto *produtos, int total
 
     // Devolve cada item ao estoque
     for (int i = 0; i < vendas[idx].contador_itens; i++) {
-        item_venda *it = &vendas[idx].itens[i];
+        item_venda *it = &vendas[idx].itens[i]; //item atual 
+        //procura o produto no cadastro atual, pelo codigo guardado no item 
         int p = buscarIndiceProdutoPorCodigo(produtos, total_produtos, it->codigo_produto);
 
         if (p == -1) {
+            // o produto foi excluido do cadastro: não ha para onde devolver, so avisa
             printf("Aviso: \"%s\" (cod. %d) foi excluido do cadastro; %d un. nao puderam ser devolvidas.\n",
                    it->nome, it->codigo_produto, it->quantidade);
         } else if (INT_MAX - produtos[p].qtd_estoque < it->quantidade) {
+            //somar estouraria o maior int possivel; testa por subtração para não estourar no proprio teste
             printf("Aviso: devolver %d un. de \"%s\" estouraria o limite do estoque; item nao devolvido.\n",
                    it->quantidade, it->nome);
         } else {
-            produtos[p].qtd_estoque += it->quantidade;
+            produtos[p].qtd_estoque += it->quantidade; // caso normal: devolve ao estoque
         }
     }
 
-    vendas[idx].status = VENDA_CANCELADA;
-    salvarVendas(vendas, total_vendas);
-    salvarProdutos(produtos, total_produtos);
+    vendas[idx].status = VENDA_CANCELADA; // marca como cancela (não apaga a venda)
+    salvarVendas(vendas, total_vendas);//grava a mudança de status
+    salvarProdutos(produtos, total_produtos);// grava o estoque devolvido
     printf("\nVenda cancelada e estoque atualizado!\n");
     pausar();
 }
 
-//menu vendas
+/*menu vendas: mostra o submenu de vendas e chama a função escolhida. repete ate o usuario escolher 0. recebe ponteiros de
+duplo nivel (**) para repassar ao registrarVenda, que pode precisar aumento o vetor*/
 void menuVendas(venda **vendas, int *total_vendas, int *capacidade_vendas,
                 produto *produtos, int total_produtos) {
-    int opcao;
-    do {
+    int opcao; //opção escolhida no menu 
+    do {       //do...while: executa ao menos uma vez
         limpaTela();
         desenhaBorda();
         printf("       MENU DE VENDAS\n");
@@ -1462,7 +1505,7 @@ void menuVendas(venda **vendas, int *total_vendas, int *capacidade_vendas,
         printf("0. Voltar\n");
         desenhaBorda();
 
-        opcao = lerInteiro("Escolha uma opcao: ", 0, 4);
+        opcao = lerInteiro("Escolha uma opcao: ", 0, 4);  // so aceita de 0 a 4
 
         switch (opcao) {
             case 1: registrarVenda(vendas, total_vendas, capacidade_vendas, produtos, total_produtos); break;
@@ -1473,7 +1516,6 @@ void menuVendas(venda **vendas, int *total_vendas, int *capacidade_vendas,
         }
     } while (opcao != 0);
 }
-
 
 // ============================================================================
 // --- INICIO PARTE 3 (B) - RELATORIOS ---
