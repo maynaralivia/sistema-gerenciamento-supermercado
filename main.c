@@ -401,141 +401,134 @@ int lerProdutoDoArquivo(FILE *f, produto *p) {//recebe o ponteiro do arquivo f j
 
 // Carrega os produtos ao iniciar. Se o arquivo nao existe (primeira execucao), comeca vazio.
 // Devolve 1 se esta tudo certo, 0 se houve problema.
-int carregarProdutos(produto **produtos, int *total_produtos, int *capacidade_produtos) {
-    FILE *f = fopen(ARQ_PRODUTOS, "r");
-    if (f == NULL) {
+int carregarProdutos(produto **produtos, int *total_produtos, int *capacidade_produtos){//funcao recebendo un ponteiro duplo, necessario para alterar o endereco do vetor no main() caso o realloc precise  move-lo na memoria e ponteiros simples 
+    FILE *f = fopen(ARQ_PRODUTOS, "r");//tenta abrir o arquivo em modo de leitura 
+    if (f == NULL) {//se o arquivo ainda n existir, retorna 1 oara q o sistema comece normalmente sem produtos 
         return 1;
     }
 
-    char linha[256];
+    char linha[256];//declara o buffer temporario de leitura e a variavel qtd, q guardara o numero de produtos anunciado no cabecalho do arquivo
     int qtd;
-    if (!lerLinhaArquivo(f, linha, sizeof(linha)) || sscanf(linha, "%d", &qtd) != 1 || qtd < 0) {
-        printf("Aviso: arquivo de produtos invalido. Iniciando sem produtos.\n");
+    if (!lerLinhaArquivo(f, linha, sizeof(linha)) || sscanf(linha, "%d", &qtd) != 1 || qtd < 0){//le a 1linha do arquivo e tenta extrair um inteiro n negativo para qtd
+        printf("Aviso: arquivo de produtos invalido. Iniciando sem produtos.\n");//se houver erro, exibe um aviso e fecha o arquivo 
         fclose(f);
-        preservarArquivoCorrompido(ARQ_PRODUTOS); // PARTE 3: nao deixa o proximo salvamento apagar o original
+        preservarArquivoCorrompido(ARQ_PRODUTOS);//renomeia o arquivo original para .corrompido via funcao 
         return 0;
     }
-
     // se o arquivo tem mais produtos que a capacidade atual, aumenta o vetor
-    if (qtd > *capacidade_produtos) {
-        produto *temp = realloc(*produtos, qtd * sizeof(produto));
-        if (temp == NULL) {
+    if (qtd > *capacidade_produtos){//verifica se a qtdde produtos no arquivo ultrapassa a capacidade inicial alocada (100)
+        produto *temp = realloc(*produtos, qtd * sizeof(produto));//solicita ao sistemaoperacional a ampliacao do bloco de memoria para comportar exatamente qtd struct produto,guardando o novo enderenco em temp
+        if (temp == NULL) {//se faltar memoria RAM, exibe erro, fecha o arquivo e retorna 0 
             printf("Erro: memoria insuficiente para carregar os produtos.\n");
             fclose(f);
             return 0;
         }
-        *produtos = temp;
-        *capacidade_produtos = qtd;
+        *produtos = temp;//atualiza o ponteiro original no main() e registra a nova capacidade do vetor 
+        *capacidade_produtos = qtd;//atualiza o ponteiro original no main e registra a nova capacidade do vetor 
     }
 
-    int lidos = 0;
-    while (lidos < qtd && lerProdutoDoArquivo(f, &(*produtos)[lidos])) {
+    int lidos = 0;//inicializa o contador de produtos efetivamente lidos com sucesso 
+    while (lidos < qtd && lerProdutoDoArquivo(f, &(*produtos)[lidos])) {//laco q le os produtos um por um
         lidos++;
     }
-    fclose(f);
+    fclose(f);//fecha o arquivo produtos.txt apos concluir a leitura 
 
-  if (lidos != qtd) {
-        printf("Aviso: arquivo de produtos incompleto (%d de %d lidos).\n", lidos, qtd);
-        preservarArquivoCorrompido(ARQ_PRODUTOS); // PARTE 3: guarda o original
+  if (lidos != qtd) {//confere se a quantidade de produtos lidos bate com o total anunciado na 1 linha do arquivo
+        printf("Aviso: arquivo de produtos incompleto (%d de %d lidos).\n", lidos, qtd);//se o arquivo tiver sido cortado no meio, exie quantos foram lidos
+        preservarArquivoCorrompido(ARQ_PRODUTOS);//preserva o arquivo corrompido, zera o total de produtos e retorna 0 
         *total_produtos = 0;
         return 0;
     }
-    if (!validarProdutosCarregados(*produtos, qtd)) { // PARTE 3: codigos repetidos, valores negativos...
-        printf("Aviso: arquivo de produtos com dados invalidos.\n");
-        preservarArquivoCorrompido(ARQ_PRODUTOS);
-        *total_produtos = 0;
+    if (!validarProdutosCarregados(*produtos, qtd)){//para verificar se ha codigos repetidos, valores negativos ou NaN
+        printf("Aviso: arquivo de produtos com dados invalidos.\n");//avisa se encontrar inconsistencia 
+        preservarArquivoCorrompido(ARQ_PRODUTOS);//faz backup do arquivo corrompido
+        *total_produtos = 0;//zera o total e retorna 0 
         return 0;
     }
-    *total_produtos = qtd;
+    *total_produtos = qtd;//se tudo ocorreu sem erros, atualiza o total com a quantidade carregada, retorna 1 e encerra a funcao 
     return 1;
 }
 //funcao responsavel pelo cadastro de produtos no sistema
-void cadastrarProduto(produto **produtos, int *total_produtos, int *capacidade_produtos) {
+void cadastrarProduto(produto **produtos, int *total_produtos, int *capacidade_produtos){//recebe ponteiro duplo para caso o vetor precise mudar de endereco na memoria 
     limpaTela();
     desenhaBorda();
     printf("     CADASTRAR PRODUTO\n");
     desenhaBorda();
+    // verifica se o vetor atingiu a capacidade maxima e dobra o tamanho
+    if (*total_produtos == *capacidade_produtos){//verificar se o vetor esta cheio
+        int nova_capacidade = (*capacidade_produtos) * 2;//caso esteja, dobra a capacidade 
+        produto *temp = realloc(*produtos, nova_capacidade * sizeof(produto));//solicita mais memoria via realloc 
 
-    // 1. Verifica se o vetor atingiu a capacidade maxima e dobra o tamanho
-    if (*total_produtos == *capacidade_produtos) {
-        int nova_capacidade = (*capacidade_produtos) * 2;
-        produto *temp = realloc(*produtos, nova_capacidade * sizeof(produto));
-
-        if (temp == NULL) {
+        if (temp == NULL) {//se não houver mais espaco na memoria,avisa o erro, pausa e encerra a funcao 
             printf("Erro: memoria insuficiente para cadastrar novos produtos.\n");
             pausar();
             return;
         }
-
-        *produtos = temp;
+        *produtos = temp;//atualiza *produtos e *capacidade_produtos 
         *capacidade_produtos = nova_capacidade;
     }
-
-    produto novo;
-
-    // 2. Garante que o codigo seja unico (requisito obrigatorio)
+    produto novo;//declara uma struct temporaria novo para preencher os dados antes de inseri-los 
+    // garante que o codigo seja unico (requisito obrigatorio)
     int codigo_existente;
-    do {
-        novo.codigo = lerInteiro("Codigo do produto: ", 1, INT_MAX);
-        codigo_existente = buscarIndiceProdutoPorCodigo(*produtos, *total_produtos, novo.codigo);
-        if (codigo_existente != -1) {
+    do {//laco para ler o codigo 
+        novo.codigo = lerInteiro("Codigo do produto: ", 1, INT_MAX);//le de 1 ate o maximo 
+        codigo_existente = buscarIndiceProdutoPorCodigo(*produtos, *total_produtos, novo.codigo);//consulta
+        if (codigo_existente != -1) {//se retornar diferente de -1, significa que o codigo ja esta em uso 
             printf("Erro: ja existe um produto cadastrado com o codigo %d.\n", novo.codigo);
         }
     } while (codigo_existente != -1);
-
-    // 3. Leitura validada dos demais campos
+    // leitura validada dos demais campos
     lerTexto("Nome do produto: ", novo.nome, TAM_NOME);
     lerTexto("Categoria: ", novo.categoria, TAM_CATEGORIA);
     novo.preco_custo = lerDecimal("Preco de custo (R$): ", 0.01, DBL_MAX);
     novo.preco_venda = lerDecimal("Preco de venda (R$): ", 0.01, DBL_MAX);
 
-    if (novo.preco_venda < novo.preco_custo) {
+    if (novo.preco_venda < novo.preco_custo) {//exibe um alerta caso o preco de venda seja menor que o de custo 
         printf("Aviso: o preco de venda esta menor que o preco de custo.\n");
     }
+    novo.qtd_estoque = lerInteiro("Quantidade inicial em estoque: ", 0, INT_MAX);//exibe a quantidade inicial 
+    novo.estoque_minimo = lerInteiro("Estoque minimo: ", 0, INT_MAX);//exibe a quantidade minima 
 
-    novo.qtd_estoque = lerInteiro("Quantidade inicial em estoque: ", 0, INT_MAX);
-    novo.estoque_minimo = lerInteiro("Estoque minimo: ", 0, INT_MAX);
-
-        // 4. Salva na proxima posicao livre e incrementa o total
-    (*produtos)[*total_produtos] = novo;
-    (*total_produtos)++;
-    salvarProdutos(*produtos, *total_produtos);   // <- LINHA NOVA
+    // salva na proxima posicao livre e incrementa o total
+    (*produtos)[*total_produtos] = novo;//copia a struct novo para a proxima posicao livre
+    (*total_produtos)++;//incrementa 
+    salvarProdutos(*produtos, *total_produtos);//persiste imediatamente no arquivo produtos.txt
 
     printf("\nProduto cadastrado com sucesso!\n");
     pausar();
 }
-void listarProdutos(produto *produtos, int total_produtos) {
+void listarProdutos(produto *produtos, int total_produtos){//recebe ponteiro simples, pois nao altera o tamanho do vetor
     limpaTela();
     desenhaBorda();
     printf("       LISTAR PRODUTOS\n");
     desenhaBorda();
 
-    if (total_produtos == 0) {
+    if (total_produtos == 0) {//se nao houver produtos cadastrados, avisa
         printf("Nenhum produto cadastrado no sistema.\n");
         pausar();
         return;
     }
-
+    //permite que o usuario escolha o criterio de ordenacao 
     printf("Ordenar listagem por:\n");
     printf("1. Codigo (crescente)\n");
     printf("2. Nome (ordem alfabetica)\n");
     printf("3. Preco de venda (menor para maior)\n");
     printf("0. Voltar\n");
     desenhaBorda();
-
+    //le a escolha 
     int criterio = lerInteiro("Escolha uma opcao: ", 0, 3);
     if (criterio == 0) return;
 
-    ordenarProdutos(produtos, total_produtos, criterio);
+    ordenarProdutos(produtos, total_produtos, criterio);//chama a funcao de ordenacao para organizar o vetor em memoria 
 
-    limpaTela();
+    limpaTela();//limpa a telanovamente e imprime o cabecalho da tabela usando especificadores de largura fixa 
     printf("==================================================================================\n");
     printf("%-6s | %-24s | %-14s | %-9s | %-9s | %-7s\n",
            "COD", "NOME", "CATEGORIA", "CUSTO", "VENDA", "ESTOQUE");
     printf("==================================================================================\n");
 
-    for (int i = 0; i < total_produtos; i++) {
-        printf("%-6d | %-24.24s | %-14.14s | %9.2f | %9.2f | %7d\n",
+    for (int i = 0; i < total_produtos; i++){//imprime cada produto em uma linha
+        printf("%-6d | %-24.24s | %-14.14s | %9.2f | %9.2f | %7d\n",//garante o alinhamento 
                produtos[i].codigo,
                produtos[i].nome,
                produtos[i].categoria,
@@ -545,22 +538,22 @@ void listarProdutos(produto *produtos, int total_produtos) {
     }
 
     printf("==================================================================================\n");
-    printf("Total de produtos listados: %d\n", total_produtos);
+    printf("Total de produtos listados: %d\n", total_produtos);//mostra o total de produtos listados 
     pausar();
 }
 //funcao para buscar o produto com codigo ou parte do nome 
-void buscarProduto(produto *produtos, int total_produtos) {
+void buscarProduto(produto *produtos, int total_produtos){//recebe o ponteiro para o vetor produtos e a quantidade total de itens cadastrados  
     limpaTela();
     desenhaBorda();
     printf("       BUSCAR PRODUTO\n");
     desenhaBorda();
 
-    if (total_produtos == 0) {
-        printf("Nenhum produto cadastrado no sistema.\n");
+    if (total_produtos == 0) {//verifica se o estoque esta vazio
+        printf("Nenhum produto cadastrado no sistema.\n");//exibe o aviso 
         pausar();
         return;
     }
-
+    //exibe as tres opcoes disponiveis 
     printf("1. Buscar por codigo\n");
     printf("2. Buscar por parte do nome\n");
     printf("0. Voltar\n");
