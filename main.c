@@ -2144,7 +2144,7 @@ void menuRelatorios(produto *produtos, int total_produtos, venda *vendas, int to
         printf("0. Voltar\n");
         desenhaBorda();
 
-        opcao = lerInteiro("Escolha uma opcao: ", 0, 6); / le a opcao validada (0 a 6)
+        opcao = lerInteiro("Escolha uma opcao: ", 0, 6); // le a opcao validada (0 a 6)
 
         switch (opcao) { // chama o relatorio escolhido
             case 1: relatorioEstoque(produtos, total_produtos); break;
