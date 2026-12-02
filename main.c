@@ -2206,8 +2206,8 @@ int main() {
             case 3: menuVendas(&vendas, &total_vendas, &capacidade_vendas, produtos, total_produtos); break;
             case 4: menuRelatorios(produtos, total_produtos, vendas, total_vendas); break;
             case 5: printf("\nEncerrando o sistema...\n");
-                    salvarProdutos(produtos, total_produtos);
-                    salvarVendas(vendas, total_vendas);
+                    salvarProdutos(produtos, total_produtos); //salva os produtos ao sair
+                    salvarVendas(vendas, total_vendas); //salva as vendas ao sair
             break;
         }
     } while (opcao != 5);
