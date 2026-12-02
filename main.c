@@ -300,7 +300,7 @@ void ordenarProdutos(produto *produtos, int total_produtos, int criterio) {//fun
 // PRODUTOS
 // Retorna 1 se os campos do produto fazem sentido (>= funciona como filtro de NaN tambem)
 int produtoValido(const produto *p){//funcao que recebe um ponteiro constante para uma struct
-    return p->codigo >= 1 && p->qtd_estoque >= 0 && p->estoque_minimo >= 0 &&
+    return p->codigo >= 1 && p->qtd_estoque >= 0 && p->estoque_minimo >= 0 && //condicoes para o produto ser valido código maior ou igual a 1, estoque atual e estoque mínimo n negativos, e preços de custo e venda não negativos 
            p->preco_custo >= 0.0 && p->preco_venda >= 0.0; //retorna 1 somente se todas as condicoes forem verdadeiras simultaneamente 
 }
 //valida a integridade de uma venda completa e de cada um dos seus itens
