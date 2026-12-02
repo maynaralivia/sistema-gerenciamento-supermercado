@@ -2168,6 +2168,8 @@ int main() {
 
     if (produtos == NULL) { // malloc devolve NULL quando falta memoria
         printf("Erro critico: nao foi possivel alocar memoria para produtos.\n");
+        return 1;
+    }
 
     int total_vendas = 0;
     int capacidade_vendas = CAPACIDADE_INICIAL;
