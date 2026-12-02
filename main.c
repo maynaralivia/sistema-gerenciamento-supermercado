@@ -52,7 +52,7 @@ typedef struct venda{
 
 //funcoes compartilhadas entre as  partes 
 //função que formata a data para o formato DD/MM/AAAA
-void formatarData(time_t t, char destino[]) {
+void formatarData(time_t t, char destino[]){//recebe o tempo em segundos e a string para saida 
     struct tm *info = localtime(&t);/*converte o time_t (segundos contados desde 1970) em uma struct tm(dia, mes, ano separados) usando localtime*/
     strftime(destino, TAM_DATA, "%d/%m/%Y", info);//converte em uma string formatafa
 }
