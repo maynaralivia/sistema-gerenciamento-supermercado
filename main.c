@@ -18,6 +18,13 @@
 #define ARQ_PRODUTOS "produtos.txt" //define o nome padrao do arq onde o cadastro de produtos é salvo e carregado
 #define ARQ_VENDAS "vendas.txt" //define o nome padrao do arq onde o historico de vendas é persistido 
 #define ARQ_TEMP "temp_dados.tmp" //define o nome do arquivo temporadio utilizado para gravação segura 
+// Nomes dos arquivos de relatorio (sobrescritos a cada geracao)
+#define ARQ_REL_ESTOQUE "relatorio_estoque.txt"          // relatorio 1
+#define ARQ_REL_ESTOQUE_BAIXO "relatorio_estoque_baixo.txt" // relatorio 2
+#define ARQ_REL_RANKING "relatorio_ranking.txt"          // relatorio 3
+#define ARQ_REL_FATURAMENTO "relatorio_faturamento.txt"  // relatorio 4
+#define ARQ_REL_LUCRO "relatorio_lucro.txt"              // relatorio 5
+#define ARQ_REL_CATEGORIA "relatorio_categoria_dia.txt"  // relatorio 6
 
 typedef struct produto{ 
     int codigo; //identificador numerico unico do produto
@@ -50,11 +57,25 @@ typedef struct venda{
     double troco; //diferenca devolvida ao cliente
 }venda;  
 
+// Uma linha do ranking de mais vendidos (soma das quantidades de um produto)
+typedef struct item_ranking{
+    int codigo;          // codigo do produto
+    char nome[TAM_NOME]; // nome do produto (copiado do item da venda)
+    long long quantidade;// total de unidades vendidas (long long evita estouro do int)
+}item_ranking;
+
+// Uma linha da tabela "categoria x dia da semana"
+typedef struct linha_categoria{
+    char categoria[TAM_CATEGORIA]; // nome da categoria
+    long long por_dia[7];          // unidades vendidas por dia (0 = domingo ... 6 = sabado)
+    long long total;               // total de unidades da categoria
+}linha_categoria;
+
 //funcoes compartilhadas entre as  partes 
 //função que formata a data para o formato DD/MM/AAAA
-void formatarData(time_t t, char destino[]){//recebe o tempo em segundos e a string para saida 
+void formatarData(time_t t, char destino[]) {////recebe o tempo em segundos e a string para saida 
     struct tm *info = localtime(&t);/*converte o time_t (segundos contados desde 1970) em uma struct tm(dia, mes, ano separados) usando localtime*/
-    strftime(destino, TAM_DATA, "%d/%m/%Y", info);//converte em uma string formatafa
+    strftime(destino, TAM_DATA, "%d/%m/%Y", info);//converte em uma string formatada
 }
 //função que retorna o dia da semana (0 = domingo, 1 = segunda-feira, ..., 6 = sábado)
 int diaDaSemana(time_t t) {//recebe um time_t e retorna um  inteiro 
@@ -300,11 +321,11 @@ void ordenarProdutos(produto *produtos, int total_produtos, int criterio) {//fun
 // PRODUTOS
 // Retorna 1 se os campos do produto fazem sentido (>= funciona como filtro de NaN tambem)
 int produtoValido(const produto *p){//funcao que recebe um ponteiro constante para uma struct
-    return p->codigo >= 1 && p->qtd_estoque >= 0 && p->estoque_minimo >= 0 && //condicoes para o produto ser valido código maior ou igual a 1, estoque atual e estoque mínimo n negativos, e preços de custo e venda não negativos 
+    return p->codigo >= 1 && p->qtd_estoque >= 0 && p->estoque_minimo >= 0 &&
            p->preco_custo >= 0.0 && p->preco_venda >= 0.0; //retorna 1 somente se todas as condicoes forem verdadeiras simultaneamente 
 }
 //valida a integridade de uma venda completa e de cada um dos seus itens
-int vendaValida(const venda *v){//recebe um ponteiro cosntante para uma struct 
+int vendaValida(const venda *v){//recebe um ponteiro constante para uma struct 
     if (v->codigo < 1 || v->contador_itens < 0 || v->contador_itens > MAX_ITENS) return 0;//rejeita a venda se o codigo for menor, se a qtd de itens for negativa ou se ultrapassar a capacidade maxima do vetor
     if (v->status != VENDA_CONCLUIDA && v->status != VENDA_CANCELADA) return 0;//garante q o campo status seja exclusivamente 1 ou 0 
     if (!(v->desconto >= 0.0 && v->desconto <= 100.0)) return 0;//verifica se o percentual de desconto esta entre 0 e 100 
@@ -312,7 +333,7 @@ int vendaValida(const venda *v){//recebe um ponteiro cosntante para uma struct
 
     for (int i = 0; i < v->contador_itens; i++){//inicia um laco para inspencionar individualmente cada item registrado dentro da venda 
         if (v->itens[i].codigo_produto < 1 || v->itens[i].quantidade < 1) return 0;//rejeita se algum item tiver codigo invalido ou qtd vendida menor q 1
-        if (!(v->itens[i].preco_unitario >= 0.0 && v->itens[i].preco_custo >= 0.0)) return 0;//renjeita se o preco unitario ou o preco de usto do item for negativo 
+        if (!(v->itens[i].preco_unitario >= 0.0 && v->itens[i].preco_custo >= 0.0)) return 0;//rejeita se o preco unitario ou o preco de custo do item for negativo 
     }
     return 1;
 }
@@ -364,7 +385,7 @@ int salvarProdutos(const produto *produtos, int total_produtos){//recebe o vetor
     fprintf(f, "%d\n", total_produtos);//escreve na primeira linha do arquivo a qtd total de produtos que serao gravados logo abaixo
     for (int i = 0; i < total_produtos; i++) {//inicia um laco para gravar cada protudo cadastrado
         fprintf(f, "%d\n%s\n%s\n%.6f %.6f %d %d\n",//escreve os dados do produto i em 4 linhas distintas
-            produtos[i].codigo, produtos[i].nome, 
+            produtos[i].codigo, produtos[i].nome, //os 4 valores numericos sao gravados com 6 casas decimais para evitar perda de precisao, mesmo que o preco seja um numero inteiro
             produtos[i].categoria, 
             produtos[i].preco_custo, 
             produtos[i].preco_venda,
@@ -397,7 +418,7 @@ int lerProdutoDoArquivo(FILE *f, produto *p) {//recebe o ponteiro do arquivo f j
 
 // Carrega os produtos ao iniciar. Se o arquivo nao existe (primeira execucao), comeca vazio.
 // Devolve 1 se esta tudo certo, 0 se houve problema.
-int carregarProdutos(produto **produtos, int *total_produtos, int *capacidade_produtos){//funcao recebendo un ponteiro duplo, necessario para alterar o endereco do vetor no main() caso o realloc precise  move-lo na memoria e ponteiros simples 
+int carregarProdutos(produto **produtos, int *total_produtos, int *capacidade_produtos){//funcao recebendo um ponteiro duplo, necessario para alterar o endereco do vetor no main() caso o realloc precise  move-lo na memoria e ponteiros simples 
     FILE *f = fopen(ARQ_PRODUTOS, "r");//tenta abrir o arquivo em modo de leitura 
     if (f == NULL) {//se o arquivo ainda n existir, retorna 1 oara q o sistema comece normalmente sem produtos 
         return 1;
@@ -413,7 +434,7 @@ int carregarProdutos(produto **produtos, int *total_produtos, int *capacidade_pr
     }
     // se o arquivo tem mais produtos que a capacidade atual, aumenta o vetor
     if (qtd > *capacidade_produtos){//verifica se a qtdde produtos no arquivo ultrapassa a capacidade inicial alocada (100)
-        produto *temp = realloc(*produtos, qtd * sizeof(produto));//solicita ao sistemaoperacional a ampliacao do bloco de memoria para comportar exatamente qtd struct produto,guardando o novo enderenco em temp
+        produto *temp = realloc(*produtos, qtd * sizeof(produto));//solicita ao sistema operacional a ampliacao do bloco de memoria para comportar exatamente qtd struct produto,guardando o novo enderenco em temp
         if (temp == NULL) {//se faltar memoria RAM, exibe erro, fecha o arquivo e retorna 0 
             printf("Erro: memoria insuficiente para carregar os produtos.\n");
             fclose(f);
@@ -575,7 +596,7 @@ void buscarProduto(produto *produtos, int total_produtos){//recebe o ponteiro pa
         int encontrados = 0;
         printf("\nResultados da busca por \"%s\":\n", termo);//inicializa o contador de resultados e exibe cabecalho da listagem 
 
-        for (int i = 0; i < total_produtos; i++) {//percorre todos os produtos do vetor e usa a funcao para verificcar se o termo aparece em qualquer posicao de produtos[i].nome
+        for (int i = 0; i < total_produtos; i++) {//percorre todos os produtos do vetor e usa a funcao para verificar se o termo aparece em qualquer posicao de produtos[i].nome
             if (contemTextoSemCase(produtos[i].nome, termo)) {//
                 exibirDetalhesProduto(produtos[i]);//cada produto compativel tem seus detalhes
                 encontrados++;//incrementa
@@ -585,7 +606,7 @@ void buscarProduto(produto *produtos, int total_produtos){//recebe o ponteiro pa
         if (encontrados == 0){//ao final da varredura, informa se nenhum item correspondeu ao termo 
             printf("Nenhum produto encontrado com esse termo.\n");
         } else {
-            printf("Total encontrado: %d produto(s).\n", encontrados);//mostraa qtd total de produtos encontrados 
+            printf("Total encontrado: %d produto(s).\n", encontrados);//mostra qtd total de produtos encontrados 
         }
     }
     pausar();
@@ -612,7 +633,7 @@ void alterarProduto(produto *produtos, int total_produtos){//declara a funcao re
         return;
     }
 
-    int opcao;//declara a variavel que armazena a esclha do campo a ser editado 
+    int opcao;//declara a variavel que armazena a escolha do campo a ser editado 
     do {//a cada repeticao do laco, limpa a tela e reexibe a ficha atualizada do produto, permitindo conferir imediatamente apos as alteracoes feitas 
         limpaTela();
         printf("Dados atuais do produto:\n");
@@ -655,7 +676,7 @@ void alterarProduto(produto *produtos, int total_produtos){//declara a funcao re
         }
     } while (opcao != 0);
 
-    salvarProdutos(produtos, total_produtos); //assim que o usuario conclui as edicoes, grava imediatamente todas as modificaoes no arquivo 
+    salvarProdutos(produtos, total_produtos); //assim que o usuario conclui as edicoes, grava imediatamente todas as modificacoes no arquivo 
     printf("\nAlteracoes finalizadas.\n");
     pausar();
 }
@@ -726,7 +747,7 @@ void entradaEstoque(produto *produtos, int total_produtos){//recebe o vetor para
     printf("Estoque atual: %d unidades\n", produtos[idx].qtd_estoque);
     desenhaBorda();
 
-    //calcula quantas unidades ainda cabem na variavel inteira, antes de ultrapassaro valor 
+    //calcula quantas unidades ainda cabem na variavel inteira, antes de ultrapassar o valor 
     int espaco_disponivel = INT_MAX - produtos[idx].qtd_estoque;//solicita o codigo numerico do item e localiza sua posicao 
     if (espaco_disponivel <= 0){//se o estoque estiver no teto maximo, impede a operacao e evita que receba um limite que o inferior 
         printf("Erro: o estoque deste produto ja atingiu o limite maximo.\n");
@@ -743,7 +764,7 @@ void entradaEstoque(produto *produtos, int total_produtos){//recebe o vetor para
     pausar();
 }
 //funcao para retirar mercadoria do estoque 
-void baixaEstoque(produto *produtos, int total_produtos){//recebe o vetor e o total de itens de itens cadastrados 
+void baixaEstoque(produto *produtos, int total_produtos){//recebe o vetor e o total de itens cadastrados 
     limpaTela();
     desenhaBorda();
     printf("   BAIXA / RETIRADA DE ESTOQUE\n");
@@ -758,13 +779,13 @@ void baixaEstoque(produto *produtos, int total_produtos){//recebe o vetor e o to
     int codigo = lerInteiro("Digite o codigo do produto: ", 1, INT_MAX);//solicita o codigo numerico do item e busca sua posicao 
     int idx = buscarIndiceProdutoPorCodigo(produtos, total_produtos, codigo);
 
-    if (idx == -1) {//seo indice for -1, avisa que o produto nao existe, pausa e retorna ao menu anterior 
+    if (idx == -1) {//se o indice for -1, avisa que o produto nao existe, pausa e retorna ao menu anterior 
         printf("\nProduto com codigo %d nao encontrado.\n", codigo);
         pausar();
         return;
     }
 
-    printf("\nProduto: %s\n", produtos[idx].nome);//exibe o nome eo saldo atual do produto localizado para conferencia 
+    printf("\nProduto: %s\n", produtos[idx].nome);//exibe o nome e o saldo atual do produto localizado para conferencia 
     printf("Estoque atual: %d unidades\n", produtos[idx].qtd_estoque);
     desenhaBorda();
 
@@ -894,7 +915,7 @@ void menuEstoque(produto *produtos, int total_produtos) {//recebe apenas um pont
 
 // FUNCOES DE VENDAS
 //ARMAZENAMENTO DE VENDAS
-//grava todas as vendas que estão na memoria no arquivo "vendas.txt", para que não se percam quando o pragrama fechar. 
+//grava todas as vendas que estão na memoria no arquivo "vendas.txt", para que não se percam quando o programa fechar. 
 //escreve em um aquivo temporario e, se tudo certo troca o temporario pelo definitivo.
 int salvarVendas(const venda *vendas, int total_vendas) { //retorno: 1 se salvo, 0 se falhou.
     FILE *f = fopen(ARQ_TEMP, "w"); //abre o arquivo temporario para escrita (apaga o conteudo antigo dele)
@@ -996,8 +1017,8 @@ int carregarVendas(venda **vendas, int *total_vendas, int *capacidade_vendas) {
 
     int lidas = 0; //quantas vendas foram lidas com sucesso ate agora
     //le uma venda por vez ate completar qtd ou ate alguma falhar
-    while (lidas < qtd && lerVendaDoArquivo(f, &(*vendas)[lidas])) {
-        lidas++;
+    while (lidas < qtd && lerVendaDoArquivo(f, &(*vendas)[lidas])) {//enquanto n atingir qtd e a leitura do proximo registro der certo, salva no vetor 
+        lidas++;//incrementa o contador de vendas lidas com sucesso
     }
     fclose(f); //terminou de ler: fecha o arquivo
 
@@ -1103,7 +1124,7 @@ void salvarNotaFiscal(const venda *v) {
 }
 
 /* REGISTRAR VENDA
-1.monta o carinho (produto + quantidade, quantas vezes quiser); 2.pergunta o desconto e calcula o total; 
+1.monta o carrinho (produto + quantidade, quantas vezes quiser); 2.pergunta o desconto e calcula o total; 
 3.pergunta o valor pago e calcula troco; 4.pede confirmação; 5.confere estoque de novo; 6.da baixa no estoque,
 guarda venda, salva arquivos e imprime nota*/
 void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
@@ -1140,7 +1161,7 @@ void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
     printf("Venda no %d\n", nova.codigo);
 
     // 1. Monta o carrinho (o estoque so e alterado na confirmacao)
-    while (1) { //repete ate o operadordigitar 0
+    while (1) { //repete ate o operador digitar 0
         int codigo = lerInteiro("\nCodigo do produto (0 para finalizar itens): ", 0, INT_MAX); // 0 encerra o carrinho; INT_MAX = sem limite maximo
         if (codigo == 0) { // 0 = terminou de adicionar itens
             break; // sai do while
@@ -1513,30 +1534,7 @@ void menuVendas(venda **vendas, int *total_vendas, int *capacidade_vendas,
     } while (opcao != 0);
 }
 
-// --- INICIO - RELATORIOS ---
-
-// Nomes dos arquivos de relatorio (sobrescritos a cada geracao)
-#define ARQ_REL_ESTOQUE "relatorio_estoque.txt"          // relatorio 1
-#define ARQ_REL_ESTOQUE_BAIXO "relatorio_estoque_baixo.txt" // relatorio 2
-#define ARQ_REL_RANKING "relatorio_ranking.txt"          // relatorio 3
-#define ARQ_REL_FATURAMENTO "relatorio_faturamento.txt"  // relatorio 4
-#define ARQ_REL_LUCRO "relatorio_lucro.txt"              // relatorio 5
-#define ARQ_REL_CATEGORIA "relatorio_categoria_dia.txt"  // relatorio 6
-
-// Uma linha do ranking de mais vendidos (soma das quantidades de um produto)
-typedef struct item_ranking{
-    int codigo;          // codigo do produto
-    char nome[TAM_NOME]; // nome do produto (copiado do item da venda)
-    long long quantidade;// total de unidades vendidas (long long evita estouro do int)
-}item_ranking;
-
-// Uma linha da tabela "categoria x dia da semana"
-typedef struct linha_categoria{
-    char categoria[TAM_CATEGORIA]; // nome da categoria
-    long long por_dia[7];          // unidades vendidas por dia (0 = domingo ... 6 = sabado)
-    long long total;               // total de unidades da categoria
-}linha_categoria;
-
+//RELATORIOS
 // FUNCOES AUXILIARES DOS RELATORIOS
 // Cada relatorio é escrito por uma função que recebe um FILE *saida.
 // Chamando-a com stdout ele aparece na tela; chamando-a com um arquivo ele é salvo.
@@ -1614,9 +1612,8 @@ int dataParaTimeT(const char *data, int fim_do_dia, time_t *destino) {
     return 1;
 }
 
-// ============================================================================
 // RELATORIO 1 - QUANTIDADE DE PRODUTOS E VALOR TOTAL EM ESTOQUE
-// ============================================================================
+
 void escreverRelatorioEstoque(FILE *saida, produto *produtos, int total_produtos) {
     long long total_unidades = 0;  // soma das unidades em estoque
     int com_estoque = 0;           // produtos com pelo menos 1 unidade
@@ -1653,9 +1650,8 @@ void relatorioEstoque(produto *produtos, int total_produtos) {
     pausar(); // espera o usuario apertar Enter
 }
 
-// ============================================================================
 // RELATORIO 2 - PRODUTOS COM ESTOQUE BAIXO OU ZERADO
-// ============================================================================
+
 void escreverRelatorioEstoqueBaixo(FILE *saida, produto *produtos, int total_produtos) {
     cabecalhoRelatorio(saida, "ESTOQUE BAIXO OU ZERADO"); // titulo + data
     int encontrados = 0; // conta produtos que precisam de reposicao
@@ -1696,9 +1692,9 @@ void relatorioEstoqueBaixo(produto *produtos, int total_produtos) {
     pausar(); // espera o usuario apertar Enter
 }
 
-// ============================================================================
+
 // RELATORIO 3 - RANKING DOS PRODUTOS MAIS VENDIDOS (ORDEM DECRESCENTE)
-// ============================================================================
+
 // Soma as quantidades vendidas de cada produto (apenas vendas concluidas) e ordena.
 // Usa os dados guardados nos itens da venda, entao funciona mesmo se o produto
 // tiver sido excluido do cadastro depois. Retorna 0 se faltar memoria.
@@ -1810,9 +1806,8 @@ void relatorioRanking(venda *vendas, int total_vendas) {
     pausar(); // espera o usuario apertar Enter
 }
 
-// ============================================================================
 // RELATORIO 4 - TOTAL DE VENDAS E FATURAMENTO POR DIA / PERIODO
-// ============================================================================
+
 void escreverRelatorioFaturamento(FILE *saida, venda *vendas, int total_vendas,
                                   time_t inicio, time_t fim) {
     char data_inicial[TAM_DATA], data_final[TAM_DATA], data_dia[TAM_DATA]; // textos das datas
@@ -1919,10 +1914,9 @@ void relatorioFaturamento(venda *vendas, int total_vendas) {
     pausar(); // espera o usuario apertar Enter
 }
 
-// ============================================================================
 // RELATORIO 5 - LUCRO ESTIMADO DAS VENDAS
 // lucro = (soma qtd x preco de venda) - desconto% - (soma qtd x preco de custo)
-// ============================================================================
+
 void escreverRelatorioLucro(FILE *saida, venda *vendas, int total_vendas) {
     cabecalhoRelatorio(saida, "LUCRO ESTIMADO DAS VENDAS"); // titulo + data
 
@@ -1984,10 +1978,9 @@ void relatorioLucro(venda *vendas, int total_vendas) {
     pausar(); // espera o usuario apertar Enter
 }
 
-// ============================================================================
+
 // RELATORIO 6 - UNIDADES VENDIDAS POR CATEGORIA E DIA DA SEMANA
 // + CATEGORIA COM MAIOR QUANTIDADE DE UNIDADES VENDIDAS
-// ============================================================================
 // Monta a tabela (apenas vendas concluidas), ordenada por total decrescente.
 // Retorna 0 se faltar memoria.
 int montarTabelaCategorias(venda *vendas, int total_vendas, linha_categoria **tabela, int *total_categorias) {
@@ -2158,7 +2151,6 @@ void menuRelatorios(produto *produtos, int total_produtos, venda *vendas, int to
     } while (opcao != 0); // volta ao menu principal quando for 0
 }
 
-// >>> FIM - RELATORIOS <<<
 
 // FUNCAO PRINCIPAL
 int main() {
