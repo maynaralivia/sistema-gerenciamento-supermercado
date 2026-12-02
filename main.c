@@ -1039,7 +1039,7 @@ int buscarIndiceVendaPorCodigo(venda *vendas, int total_vendas, int codigo) {
 
 // Arredonda para 2 casas decimais (evita erros de ponto flutuante no troco)
 double arredondarCentavos(double valor) {
-    return (long long)(valor * 100.0 + 0.5) / 100.0;
+    return (long long)(valor * 100.0 + 0.5) / 100.0; // x100, +0.5 arredonda, (long long) corta os decimais, /100 volta para reais
 }
 
 // Soma quantidade * preco de todos os itens (antes do desconto)
@@ -1121,7 +1121,7 @@ void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
 
     // Garante espaco no vetor de vendas (dobra a capacidade se estiver cheio)
     if (*total_vendas == *capacidade_vendas) {
-        int nova_capacidade = (*capacidade_vendas) * 2;
+        int nova_capacidade = (*capacidade_vendas) * 2; // dobra a capacidade do vetor de vendas
         venda *temp = realloc(*vendas, nova_capacidade * sizeof(venda)); // temp protege contra falha do realloc
         if (temp == NULL) {
             printf("Erro: memoria insuficiente para registrar novas vendas.\n");
@@ -1141,7 +1141,7 @@ void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
 
     // 1. Monta o carrinho (o estoque so e alterado na confirmacao)
     while (1) { //repete ate o operadordigitar 0
-        int codigo = lerInteiro("\nCodigo do produto (0 para finalizar itens): ", 0, INT_MAX);
+        int codigo = lerInteiro("\nCodigo do produto (0 para finalizar itens): ", 0, INT_MAX); // 0 encerra o carrinho; INT_MAX = sem limite maximo
         if (codigo == 0) { // 0 = terminou de adicionar itens
             break; // sai do while
         }
@@ -1191,7 +1191,7 @@ void registrarVenda(venda **vendas, int *total_vendas, int *capacidade_vendas,
             //mesmo que o produto muede de preço ou seja excluido depois
             nova.itens[pos_item].preco_unitario = produtos[idx].preco_venda;
             nova.itens[pos_item].preco_custo = produtos[idx].preco_custo;
-            snprintf(nova.itens[pos_item].nome, TAM_NOME, "%s", produtos[idx].nome);
+            snprintf(nova.itens[pos_item].nome, TAM_NOME, "%s", produtos[idx].nome); // copia o nome: a venda guarda uma FOTO do produto
             snprintf(nova.itens[pos_item].categoria, TAM_CATEGORIA, "%s", produtos[idx].categoria);
         } else { //produto ja estava: so soma quantidade
             nova.itens[pos_item].quantidade += qtd;
@@ -1625,7 +1625,7 @@ void escreverRelatorioEstoque(FILE *saida, produto *produtos, int total_produtos
 
     for (int i = 0; i < total_produtos; i++) {
         if (produtos[i].qtd_estoque > 0) { // so conta produtos disponiveis
-            com_estoque++;
+            com_estoque++; // conta o produto que tem ao menos 1 unidade
             total_unidades += produtos[i].qtd_estoque;
             valor_custo += produtos[i].qtd_estoque * produtos[i].preco_custo; // valor a preco de custo (qtd x custo)
             valor_venda += produtos[i].qtd_estoque * produtos[i].preco_venda; // valor a preco de venda (qtd x venda)
@@ -1994,7 +1994,7 @@ int montarTabelaCategorias(venda *vendas, int total_vendas, linha_categoria **ta
     *tabela = NULL; // comeca sem tabela
     *total_categorias = 0; // comeca com zero categorias
 
-    long long total_itens = 0;
+    long long total_itens = 0; // long long: a soma de itens pode passar do limite do int
     for (int i = 0; i < total_vendas; i++) {
         if (vendas[i].status == VENDA_CONCLUIDA) { // so vendas concluidas contam
             total_itens += contarItensValidos(vendas[i]); // soma os itens (maximo de linhas distintas)
@@ -2004,7 +2004,7 @@ int montarTabelaCategorias(venda *vendas, int total_vendas, linha_categoria **ta
         return 1;
     }
 
-    linha_categoria *lista = malloc((size_t)total_itens * sizeof(linha_categoria));
+    linha_categoria *lista = malloc((size_t)total_itens * sizeof(linha_categoria)); // reserva memoria para a tabela de categorias
     if (lista == NULL) { // reserva memoria para a tabela
         return 0;
     }
@@ -2164,20 +2164,18 @@ void menuRelatorios(produto *produtos, int total_produtos, venda *vendas, int to
 int main() {
     int total_produtos = 0;
     int capacidade_produtos = CAPACIDADE_INICIAL;
-    produto *produtos = malloc(capacidade_produtos * sizeof(produto));
+    produto *produtos = malloc(capacidade_produtos * sizeof(produto)); // reserva o vetor inicial de produtos na memoria
 
-    if (produtos == NULL) {
+    if (produtos == NULL) { // malloc devolve NULL quando falta memoria
         printf("Erro critico: nao foi possivel alocar memoria para produtos.\n");
-        return 1;
-    }
 
     int total_vendas = 0;
     int capacidade_vendas = CAPACIDADE_INICIAL;
-    venda *vendas = malloc(capacidade_vendas * sizeof(venda));
+    venda *vendas = malloc(capacidade_vendas * sizeof(venda)); // reserva o vetor inicial de vendas na memoria
 
     if (vendas == NULL) {
         printf("Erro critico: nao foi possivel alocar memoria para vendas.\n");
-        free(produtos);
+        free(produtos); // libera o que ja foi reservado antes de sair com erro
         return 1;
     }
     int ok_produtos = carregarProdutos(&produtos, &total_produtos, &capacidade_produtos);
@@ -2212,10 +2210,10 @@ int main() {
         }
     } while (opcao != 5);
 
-    free(produtos);
-    produtos = NULL;
-    free(vendas);
-    vendas = NULL;
+    free(produtos); // devolve a memoria dos produtos ao sistema
+    produtos = NULL; // evita ponteiro solto apontando para memoria liberada
+    free(vendas); // devolve a memoria das vendas ao sistema
+    vendas = NULL; // evita ponteiro solto
 
     return 0;
 }
