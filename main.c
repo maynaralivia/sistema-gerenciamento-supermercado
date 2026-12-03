@@ -3,7 +3,6 @@
 #include<stdlib.h> //entrada e saida
 #include<string.h> //manipulacao de strings
 #include<ctype.h> //manipulacao de strings
-#include<locale.h>//formatacao regional
 #include<time.h>//captura e formatacao de datas
 #include<float.h>//constantes
 #include<limits.h>//constantes
@@ -14,6 +13,7 @@
 #define VENDA_CONCLUIDA 1 //constante semantica que representa o status de uma venda finalizada com sucesso
 #define VENDA_CANCELADA 0 //costante semantica que representa o status de uma venda que foi estornada/cancelada
 #define TAM_DATA 11   // "DD/MM/AAAA" = 10 caracteres + '\0' define o tamanho exato para armazenar datas formatadas
+#define TAM_HORA 6   // "HH:MM" = 5 caracteres + '\0'
 #define LIMITE_VALOR_PAGO 1000000000.0 //estabelece um teto maximo para o valor pago pelo cliente durante o registro de uma venda
 #define ARQ_PRODUTOS "produtos.txt" //define o nome padrao do arq onde o cadastro de produtos é salvo e carregado
 #define ARQ_VENDAS "vendas.txt" //define o nome padrao do arq onde o historico de vendas é persistido 
@@ -76,6 +76,11 @@ typedef struct linha_categoria{
 void formatarData(time_t t, char destino[]) {////recebe o tempo em segundos e a string para saida 
     struct tm *info = localtime(&t);/*converte o time_t (segundos contados desde 1970) em uma struct tm(dia, mes, ano separados) usando localtime*/
     strftime(destino, TAM_DATA, "%d/%m/%Y", info);//converte em uma string formatada
+}
+//funcao que formata a hora para o formato HH:MM
+void formatarHora(time_t t, char destino[]) {
+    struct tm *info = localtime(&t);          // time_t -> struct tm (dia, mes, hora, minuto...)
+    strftime(destino, TAM_HORA, "%H:%M", info); // %H = hora (00-23), %M = minuto (00-59)
 }
 //função que retorna o dia da semana (0 = domingo, 1 = segunda-feira, ..., 6 = sábado)
 int diaDaSemana(time_t t) {//recebe um time_t e retorna um  inteiro 
@@ -264,10 +269,6 @@ int compararStringsSemCase(const char *s1, const char *s2) {//recebe dois pontei
     }
     return (unsigned char)s1[i] - (unsigned char)s2[i];//executada quando o laco termina, pq pelo menos uma das strings atingiu o fim 
 }
-// Garante que o texto termina em '\0' dentro do vetor (evita ler fora dele)
-void garantirFimDeString(char texto[], int tamanho) {
-    texto[tamanho - 1] = '\0'; // a ultima posicao sempre vira o terminador
-}
 //funcoes auxiliares de produtos 
 // Exibe os dados completos de um unico produto
 void exibirDetalhesProduto(produto p) {//declara a funcao sem retorno recebendo uma copia da struct produto chamada p 
@@ -341,8 +342,6 @@ int vendaValida(const venda *v){//recebe um ponteiro constante para uma struct
 // Valida todos os produtos carregados e confere se nao ha codigos repetidos
 int validarProdutosCarregados(produto *produtos, int total_produtos){//recebe o vetor produtos e a qtd de registros lidos
     for (int i = 0; i < total_produtos; i++) {//percorre cada produto carregado do indice 0 ate total_produtos-1
-        garantirFimDeString(produtos[i].nome, TAM_NOME);//chama a funcao auxiliar que forca o caractere na ultima posicao dos vetores nome e categoria evitando leitura fora dos limites da string
-        garantirFimDeString(produtos[i].categoria, TAM_CATEGORIA);
         if (!produtoValido(&produtos[i])) return 0;//passa o endereco do produto atual para produtoValido(), se retornar 0, aborta a funcao 
         for (int j = 0; j < i; j++) { // laco interno que compara o codigo do produto atual com todos os produtos anteriores, se encontrar, retorna 0 para impedir a duplicidade de chaves primarias 
             if (produtos[j].codigo == produtos[i].codigo) return 0;
@@ -353,10 +352,6 @@ int validarProdutosCarregados(produto *produtos, int total_produtos){//recebe o 
 // Valida todas as vendas carregadas e confere se nao ha codigos repetidos
 int validarVendasCarregadas(venda *vendas, int total_vendas){//funcao que recebe o vetor dinamico e o total de registros carregados
     for (int i = 0; i < total_vendas; i++) {//laço que inspeciona cada venda i do historico carregado 
-        for (int j = 0; j < vendas[i].contador_itens && j < MAX_ITENS; j++) {
-            garantirFimDeString(vendas[i].itens[j].nome, TAM_NOME); // Protege strings dos itens
-            garantirFimDeString(vendas[i].itens[j].categoria, TAM_CATEGORIA);
-        }
         if (!vendaValida(&vendas[i])) return 0; // passa o endereco da venda atual para a funcao vendaValida() que verifica se o codigo, status, descontos, totais e itens tem valores logicos 
         for (int j = 0; j < i; j++) {  // compara o codigo da venda atual i com o de todas as vendas anteriores, se encontrar duplicado, retorna 0 
             if (vendas[j].codigo == vendas[i].codigo) return 0;
@@ -1073,11 +1068,10 @@ double calcularSubtotal(const venda *v) {
 }
 // Imprime a nota fiscal em qualquer saida (stdout ou arquivo)
 void imprimirNotaFiscal(FILE *saida, const venda *v) {
-    char data[TAM_DATA]; //texto "DD/MM/AAAA"
-    char hora[6]; //texto "HH:MM" (5 caracteres + '\0')
-    formatarData(v->data, data); //convete time_t para "DD/MM/AAAA"
-    struct tm *info = localtime(&v->data); //separa p time_t em dia, mes, hora, minuto...
-    strftime(hora, sizeof(hora), "%H:%M", info); //monta o texto da hora
+    char data[TAM_DATA];//guarda a data formatada
+    char hora[TAM_HORA];//guarda a hora formatada
+    formatarData(v->data, data);//converte time_t para string dd/mm/aaaa
+    formatarHora(v->data, hora);//converte time_t para string hh:mm
 
     double subtotal = calcularSubtotal(v); //total bruto, antes do desconto
 
@@ -1302,12 +1296,11 @@ void imprimirCabecalhoVendas() {
 }
 
 //imprime uma linha da tabela de vendas (resumo de uma venda). usada em listarVendas e consultarVenda por data.
-void imprimirLinhaVenda(const venda *v) {
-    char data[TAM_DATA]; // "DD/MM/AAAA"
-    char hora[6]; //"HH:MM"
-    formatarData(v->data, data);// preenche a data
-    struct tm *info = localtime(&v->data); //separa o time_t em campos
-    strftime(hora, sizeof(hora), "%H:%M", info); // preenche a hora
+void imprimirLinhaVenda(const venda *v) {//recebe o endereço de uma venda e imprime uma linha da tabela
+    char data[TAM_DATA];//guarda a data formatada
+    char hora[TAM_HORA];//guarda a hora formatada
+    formatarData(v->data, data);//converte time_t para string dd/mm/aaaa
+    formatarHora(v->data, hora);//converte time_t para string hh:mm
 
     char data_hora[20]; // vai juntar data + hora
     snprintf(data_hora, sizeof(data_hora), "%s %s", data, hora);
@@ -1809,61 +1802,30 @@ void relatorioRanking(venda *vendas, int total_vendas) {
 // RELATORIO 4 - TOTAL DE VENDAS E FATURAMENTO POR DIA / PERIODO
 
 void escreverRelatorioFaturamento(FILE *saida, venda *vendas, int total_vendas,
-                                  time_t inicio, time_t fim) {
-    char data_inicial[TAM_DATA], data_final[TAM_DATA], data_dia[TAM_DATA]; // textos das datas
+                                  time_t inicio, time_t fim) {// recebe o periodo (inicio = 00:00:00 do 1o dia, fim = 23:59:59 do ultimo dia)
+    char data_inicial[TAM_DATA], data_final[TAM_DATA]; // textos das datas
     formatarData(inicio, data_inicial); // time_t -> "DD/MM/AAAA"
     formatarData(fim, data_final); // time_t -> "DD/MM/AAAA"
 
     cabecalhoRelatorio(saida, "FATURAMENTO POR PERIODO"); // titulo + data
     fprintf(saida, "Periodo: %s a %s\n", data_inicial, data_final); // mostra o periodo pedido
     fprintf(saida, "=====================================================\n");
-    fprintf(saida, "%-12s | %-8s | %-14s\n", "DATA", "VENDAS", "FATURAMENTO"); // cabecalho da tabela
-    fprintf(saida, "=====================================================\n");
 
     int total_concluidas = 0, total_canceladas = 0; // contadores do periodo
     double faturamento_total = 0.0; // soma do dinheiro das vendas concluidas
 
-    // Percorre o periodo dia a dia, comecando em 00:00:00 do dia inicial
-    struct tm dia_info = *localtime(&inicio); // copia a struct (localtime reaproveita o mesmo espaco)
-    dia_info.tm_hour = 0; // volta para 00:00:00 do dia inicial
-    dia_info.tm_min = 0;
-    dia_info.tm_sec = 0;
-    dia_info.tm_isdst = -1;
-    time_t inicio_dia = mktime(&dia_info); // converte de volta para time_t
-
-    while (inicio_dia != (time_t)-1 && inicio_dia <= fim) { // repete dia a dia ate passar da data final
-        struct tm prox_info = dia_info; // copia para calcular o dia seguinte
-        prox_info.tm_mday += 1;  // dia seguinte (mktime ajusta fim de mes/ano sozinho)
-        prox_info.tm_isdst = -1;
-        time_t prox_dia = mktime(&prox_info); // inicio do dia seguinte
-        if (prox_dia == (time_t)-1) break; // protege contra erro de conversao
-
-        int concluidas_dia = 0; // vendas concluidas deste dia
-        double faturamento_dia = 0.0; // dinheiro deste dia
-
-        for (int i = 0; i < total_vendas; i++) {
-            if (vendas[i].data >= inicio_dia && vendas[i].data < prox_dia) { // venda caiu neste dia
-                if (vendas[i].status == VENDA_CONCLUIDA) { // so vendas concluidas contam
-                    concluidas_dia++; // conta a venda
-                    faturamento_dia += vendas[i].valor_total; // soma o valor total (ja com desconto)
-                } else {
-                    total_canceladas++; // cancelada: so conta, nao soma dinheiro
-                }
+    // Uma unica passada pelas vendas: inicio = 00:00:00 do 1o dia e fim = 23:59:59 do ultimo dia
+    for (int i = 0; i < total_vendas; i++) {
+        if (vendas[i].data >= inicio && vendas[i].data <= fim) { // venda caiu dentro do periodo
+            if (vendas[i].status == VENDA_CONCLUIDA) { // so vendas concluidas somam dinheiro
+                total_concluidas++; // conta a venda
+                faturamento_total += vendas[i].valor_total; // soma o valor total (ja com desconto)
+            } else {
+                total_canceladas++; // cancelada: so conta, nao soma dinheiro
             }
         }
-
-        if (concluidas_dia > 0) { // so imprime dias que tiveram venda
-            formatarData(inicio_dia, data_dia); // data do dia atual
-            fprintf(saida, "%-12s | %8d | R$ %11.2f\n", data_dia, concluidas_dia, faturamento_dia); // linha do dia
-        }
-        total_concluidas += concluidas_dia; // acumula no total do periodo
-        faturamento_total += faturamento_dia; // acumula o faturamento
-
-        dia_info = prox_info; // avanca para o proximo dia
-        inicio_dia = prox_dia; // passa para o proximo dia
     }
 
-    fprintf(saida, "=====================================================\n");
     if (total_concluidas == 0) { // nenhuma venda no periodo?
         fprintf(saida, "Nenhuma venda concluida no periodo.\n");
     }
@@ -2007,7 +1969,6 @@ int montarTabelaCategorias(venda *vendas, int total_vendas, linha_categoria **ta
         if (vendas[i].status != VENDA_CONCLUIDA) continue; // cancelada: pula
 
         int dia = diaDaSemana(vendas[i].data); // 0 a 6
-        if (dia < 0 || dia > 6) continue;      // protecao extra
 
         for (int j = 0; j < contarItensValidos(vendas[i]); j++) { // para cada item da venda
             item_venda item = vendas[i].itens[j]; // copia o item atual
